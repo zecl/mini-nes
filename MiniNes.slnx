@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/MiniNes/MiniNes.fsproj" />
+  <Project Path="tests/MiniNes.Tests/MiniNes.Tests.fsproj" />
+</Solution>
