@@ -10,6 +10,7 @@
     <Compile Include="Ppu.fs" />
     <Compile Include="Bus.fs" />
     <Compile Include="Cpu.fs" />
+    <Compile Include="Machine.fs" />
   </ItemGroup>
 
 </Project>
