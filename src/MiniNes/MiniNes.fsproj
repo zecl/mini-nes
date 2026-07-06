@@ -7,6 +7,7 @@
 
   <ItemGroup>
     <Compile Include="Cartridge.fs" />
+    <Compile Include="Ppu.fs" />
     <Compile Include="Bus.fs" />
     <Compile Include="Cpu.fs" />
   </ItemGroup>

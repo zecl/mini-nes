@@ -50,64 +50,77 @@ let private setZN (cpu: CpuState) (v: byte) : CpuState =
     let p = if v &&& 0x80uy <> 0uy then p ||| FlagN else p
     { cpu with P = p }
 
-/// PC が指す 1 命令を実行し、【新しい CpuState】を返す。メモリ（Bus）は可変配列を
-/// in-place で書き換えるので Bus 自体は返さない（RAM のみ扱う ch1-2 時点）。
-/// Hello World ROM（hello.asm）が使う命令だけを実装する。
-let step (cpu: CpuState) (bus: BusState) : CpuState =
+/// PC が指す 1 命令を実行し、【新しい CpuState と 新しい BusState の組】を返す。
+/// ★$2002 読みが PPU のラッチをリセットする副作用があるので、read は（値, 新 Bus）を返す。
+/// step 内では作業変数 b にバスを順に受け直しながら進める（型 BusState は不変・b を差し替えているだけ）。
+let step (cpu: CpuState) (bus: BusState) : CpuState * BusState =
+    let mutable b = bus
     let pc = cpu.PC
-    let opcode = read bus pc
-    let imm () = read bus (pc + 1us) // 即値
-    let absAddr () = uint16 (read bus (pc + 1us)) ||| (uint16 (read bus (pc + 2us)) <<< 8) // 絶対アドレス
+
+    // 読み: 新しい Bus も返るので b を受け直す。書き: 新しい Bus を b に受け直す。
+    let rd (a: uint16) : byte =
+        let v, b' = read b a
+        b <- b'
+        v
+
+    let wr (a: uint16) (v: byte) = b <- write b a v
+
+    let opcode = rd pc
+    let imm () = rd (pc + 1us) // 即値
+    let absAddr () = uint16 (rd (pc + 1us)) ||| (uint16 (rd (pc + 2us)) <<< 8) // 絶対アドレス
 
     // 分岐: 符号付きオフセット。条件成立なら PC=PC+2+offset、不成立なら PC+2。
     let branch (cond: bool) : CpuState =
         if cond then
-            let off = int (sbyte (read bus (pc + 1us)))
+            let off = int (sbyte (rd (pc + 1us)))
             { cpu with PC = uint16 (int pc + 2 + off) }
         else
             { cpu with PC = pc + 2us }
 
-    match opcode with
-    | 0x78uy -> { cpu with P = cpu.P ||| FlagI; PC = pc + 1us } // SEI
-    | 0xD8uy -> { cpu with P = cpu.P &&& ~~~FlagD; PC = pc + 1us } // CLD
-    | 0xA9uy -> // LDA #
-        let v = imm ()
-        setZN { cpu with A = v; PC = pc + 2us } v
-    | 0xADuy -> // LDA abs
-        let v = read bus (absAddr ())
-        setZN { cpu with A = v; PC = pc + 3us } v
-    | 0xBDuy -> // LDA abs,X（palette_loop / text_loop が使う）
-        let v = read bus (absAddr () + uint16 cpu.X)
-        setZN { cpu with A = v; PC = pc + 3us } v
-    | 0x8Duy -> // STA abs
-        write bus (absAddr ()) cpu.A
-        { cpu with PC = pc + 3us }
-    | 0xA2uy -> // LDX #
-        let v = imm ()
-        setZN { cpu with X = v; PC = pc + 2us } v
-    | 0x8Euy -> // STX abs
-        write bus (absAddr ()) cpu.X
-        { cpu with PC = pc + 3us }
-    | 0x9Auy -> { cpu with SP = cpu.X; PC = pc + 1us } // TXS（フラグ不変）
-    | 0xE8uy -> // INX
-        let x = cpu.X + 1uy
-        setZN { cpu with X = x; PC = pc + 1us } x
-    | 0x2Cuy -> // BIT abs: N=M7, V=M6, Z=(A&M)=0
-        let m = read bus (absAddr ())
-        let p = cpu.P &&& ~~~(FlagN ||| FlagV ||| FlagZ)
-        let p = if m &&& 0x80uy <> 0uy then p ||| FlagN else p
-        let p = if m &&& 0x40uy <> 0uy then p ||| FlagV else p
-        let p = if (cpu.A &&& m) = 0uy then p ||| FlagZ else p
-        { cpu with P = p; PC = pc + 3us }
-    | 0x10uy -> branch (cpu.P &&& FlagN = 0uy) // BPL（N=0）
-    | 0xD0uy -> branch (cpu.P &&& FlagZ = 0uy) // BNE（Z=0）
-    | 0xF0uy -> branch (cpu.P &&& FlagZ <> 0uy) // BEQ（Z=1）
-    | 0xE0uy -> // CPX #: X と即値を比較
-        let m = imm ()
-        let p = cpu.P &&& ~~~(FlagN ||| FlagZ ||| FlagC)
-        let p = if cpu.X >= m then p ||| FlagC else p
-        let p = if cpu.X = m then p ||| FlagZ else p
-        let p = if (cpu.X - m) &&& 0x80uy <> 0uy then p ||| FlagN else p
-        { cpu with P = p; PC = pc + 2us }
-    | 0x4Cuy -> { cpu with PC = absAddr () } // JMP abs
-    | _ -> failwithf "未実装のオペコード: $%02X (PC=$%04X)" opcode pc
+    let newCpu =
+        match opcode with
+        | 0x78uy -> { cpu with P = cpu.P ||| FlagI; PC = pc + 1us } // SEI
+        | 0xD8uy -> { cpu with P = cpu.P &&& ~~~FlagD; PC = pc + 1us } // CLD
+        | 0xA9uy -> // LDA #
+            let v = imm ()
+            setZN { cpu with A = v; PC = pc + 2us } v
+        | 0xADuy -> // LDA abs
+            let v = rd (absAddr ())
+            setZN { cpu with A = v; PC = pc + 3us } v
+        | 0xBDuy -> // LDA abs,X（palette_loop / text_loop が使う）
+            let v = rd (absAddr () + uint16 cpu.X)
+            setZN { cpu with A = v; PC = pc + 3us } v
+        | 0x8Duy -> // STA abs
+            wr (absAddr ()) cpu.A
+            { cpu with PC = pc + 3us }
+        | 0xA2uy -> // LDX #
+            let v = imm ()
+            setZN { cpu with X = v; PC = pc + 2us } v
+        | 0x8Euy -> // STX abs
+            wr (absAddr ()) cpu.X
+            { cpu with PC = pc + 3us }
+        | 0x9Auy -> { cpu with SP = cpu.X; PC = pc + 1us } // TXS（フラグ不変）
+        | 0xE8uy -> // INX
+            let x = cpu.X + 1uy
+            setZN { cpu with X = x; PC = pc + 1us } x
+        | 0x2Cuy -> // BIT abs: N=M7, V=M6, Z=(A&M)=0
+            let m = rd (absAddr ())
+            let p = cpu.P &&& ~~~(FlagN ||| FlagV ||| FlagZ)
+            let p = if m &&& 0x80uy <> 0uy then p ||| FlagN else p
+            let p = if m &&& 0x40uy <> 0uy then p ||| FlagV else p
+            let p = if (cpu.A &&& m) = 0uy then p ||| FlagZ else p
+            { cpu with P = p; PC = pc + 3us }
+        | 0x10uy -> branch (cpu.P &&& FlagN = 0uy) // BPL（N=0）
+        | 0xD0uy -> branch (cpu.P &&& FlagZ = 0uy) // BNE（Z=0）
+        | 0xF0uy -> branch (cpu.P &&& FlagZ <> 0uy) // BEQ（Z=1）
+        | 0xE0uy -> // CPX #: X と即値を比較
+            let m = imm ()
+            let p = cpu.P &&& ~~~(FlagN ||| FlagZ ||| FlagC)
+            let p = if cpu.X >= m then p ||| FlagC else p
+            let p = if cpu.X = m then p ||| FlagZ else p
+            let p = if (cpu.X - m) &&& 0x80uy <> 0uy then p ||| FlagN else p
+            { cpu with P = p; PC = pc + 2us }
+        | 0x4Cuy -> { cpu with PC = absAddr () } // JMP abs
+        | _ -> failwithf "未実装のオペコード: $%02X (PC=$%04X)" opcode pc
+
+    newCpu, b

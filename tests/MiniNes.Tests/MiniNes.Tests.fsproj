@@ -8,6 +8,7 @@
   <ItemGroup>
     <Compile Include="CpuTests.fs" />
     <Compile Include="CartridgeTests.fs" />
+    <Compile Include="PpuTests.fs" />
   </ItemGroup>
 
   <ItemGroup>
