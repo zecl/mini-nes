@@ -335,6 +335,21 @@ module Execute =
     let beq ctx r =
         branchIf (StatusFlags.isSet ctx.Cpu.P StatusFlags.Z) ctx r
 
+    let bmi ctx r =
+        branchIf (StatusFlags.isSet ctx.Cpu.P StatusFlags.N) ctx r
+
+    let bvc ctx r =
+        branchIf (not (StatusFlags.isSet ctx.Cpu.P StatusFlags.V)) ctx r
+
+    let bvs ctx r =
+        branchIf (StatusFlags.isSet ctx.Cpu.P StatusFlags.V) ctx r
+
+    let bcc ctx r =
+        branchIf (not (StatusFlags.isSet ctx.Cpu.P StatusFlags.C)) ctx r
+
+    let bcs ctx r =
+        branchIf (StatusFlags.isSet ctx.Cpu.P StatusFlags.C) ctx r
+
     // ── ジャンプ ──
     let jmp (ctx: CpuStepContext) (r: AddressResolution) =
         Ok

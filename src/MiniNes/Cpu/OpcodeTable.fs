@@ -160,4 +160,12 @@ module OpcodeTable =
         set 0x76 (entry "ROR" ZeroPageX 6 false Execute.rorM)
         set 0x6E (entry "ROR" Absolute 6 false Execute.rorM)
         set 0x7E (entry "ROR" AbsoluteX 7 false Execute.rorM)
+
+        // ── ch2-6: 残りの分岐＋JMP indirect（BPL/BNE/BEQ は ch2-1 で配線済み）──
+        set 0x30 (entry "BMI" Relative 2 false Execute.bmi)
+        set 0x50 (entry "BVC" Relative 2 false Execute.bvc)
+        set 0x70 (entry "BVS" Relative 2 false Execute.bvs)
+        set 0x90 (entry "BCC" Relative 2 false Execute.bcc)
+        set 0xB0 (entry "BCS" Relative 2 false Execute.bcs)
+        set 0x6C (entry "JMP" Indirect 5 false Execute.jmp) // $xxFF 折返しバグは Addressing.Indirect で対応済み
         t
