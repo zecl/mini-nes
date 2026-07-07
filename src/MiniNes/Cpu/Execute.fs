@@ -355,3 +355,93 @@ module Execute =
         Ok
             { ctx with
                 Cpu = { ctx.Cpu with PC = r.Address } }
+
+    // ── スタック操作 ──
+    // スタックは $0100〜$01FF。SP は「次に書く位置」を指し、push で減り pop で増える。
+    let private push8 (ctx: CpuStepContext) (v: byte) =
+        let bus' = Bus.write ctx.Bus (0x0100us + uint16 ctx.Cpu.SP) v
+
+        { ctx with
+            Bus = bus'
+            Cpu = { ctx.Cpu with SP = ctx.Cpu.SP - 1uy } } // byte 減算は 0x00 で折り返す
+
+    let private pop8 (ctx: CpuStepContext) =
+        let cpu = { ctx.Cpu with SP = ctx.Cpu.SP + 1uy } // 先に SP を戻してから読む
+        let v, bus' = Bus.read ctx.Bus (0x0100us + uint16 cpu.SP)
+        ({ ctx with Bus = bus'; Cpu = cpu }, v)
+
+    let private push16 (ctx: CpuStepContext) (v: uint16) =
+        push8 (push8 ctx (byte (v >>> 8))) (byte v)
+
+    let private pop16 (ctx: CpuStepContext) =
+        let ctx1, lo = pop8 ctx
+        let ctx2, hi = pop8 ctx1
+        (ctx2, uint16 lo ||| (uint16 hi <<< 8))
+
+    let pha ctx _ = Ok(push8 ctx ctx.Cpu.A)
+
+    let pla ctx _ =
+        let ctx', v = pop8 ctx
+
+        Ok
+            { ctx' with
+                Cpu = setNZ ctx'.Cpu v |> fun c -> { c with A = v } }
+
+    // PHP は B|U を立てて push（実機の癖）。
+    let php ctx _ =
+        Ok(push8 ctx (ctx.Cpu.P ||| StatusFlags.B ||| StatusFlags.U))
+
+    // PLP は B を無視し U を立てて復元。
+    let plp ctx _ =
+        let ctx', v = pop8 ctx
+        let p = (v &&& ~~~StatusFlags.B) ||| StatusFlags.U
+
+        Ok
+            { ctx' with
+                Cpu = { ctx'.Cpu with P = p } }
+
+    // ── サブルーチン ──
+    // JSR: step が既に PC を次命令へ進めているので、(PC-1)=JSR 最終バイトのアドレスを push。
+    let jsr ctx (r: AddressResolution) =
+        let ctx' = push16 ctx (ctx.Cpu.PC - 1us)
+
+        Ok
+            { ctx' with
+                Cpu = { ctx'.Cpu with PC = r.Address } }
+
+    // RTS: 戻り先-1 を pop し +1 して次命令へ。
+    let rts ctx _ =
+        let ctx', addr = pop16 ctx
+
+        Ok
+            { ctx' with
+                Cpu = { ctx'.Cpu with PC = addr + 1us } }
+
+    // ── 割込機械（CPU 側）──
+    // BRK: Immediate 扱い＝step が PC を +2 済み。その PC を push・P に B|U を立てて push・
+    //   I をセット・IRQ/BRK ベクタ $FFFE/$FFFF から PC を読む。
+    //   ★NMI/IRQ の実配送は第3部（発火源＝PPU vblank が要る）。
+    let brk ctx _ =
+        let ctx1 = push16 ctx ctx.Cpu.PC
+        let ctx2 = push8 ctx1 (ctx1.Cpu.P ||| StatusFlags.B ||| StatusFlags.U)
+        let lo, bus' = Bus.read ctx2.Bus 0xFFFEus
+        let hi, bus'' = Bus.read bus' 0xFFFFus
+        let pc = uint16 lo ||| (uint16 hi <<< 8)
+
+        Ok
+            { ctx2 with
+                Bus = bus''
+                Cpu =
+                    { ctx2.Cpu with
+                        P = StatusFlags.set ctx2.Cpu.P StatusFlags.I
+                        PC = pc } }
+
+    // RTI: P を pop（B 無視・U 立て）→ PC を pop（RTS と違い +1 しない）。
+    let rti ctx _ =
+        let ctx1, p = pop8 ctx
+        let p = (p &&& ~~~StatusFlags.B) ||| StatusFlags.U
+        let ctx2, pc = pop16 ctx1
+
+        Ok
+            { ctx2 with
+                Cpu = { ctx2.Cpu with P = p; PC = pc } }

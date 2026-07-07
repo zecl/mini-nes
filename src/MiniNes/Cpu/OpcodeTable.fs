@@ -168,4 +168,14 @@ module OpcodeTable =
         set 0x90 (entry "BCC" Relative 2 false Execute.bcc)
         set 0xB0 (entry "BCS" Relative 2 false Execute.bcs)
         set 0x6C (entry "JMP" Indirect 5 false Execute.jmp) // $xxFF 折返しバグは Addressing.Indirect で対応済み
+
+        // ── ch2-7: スタック・サブルーチン・割込機械 ──
+        set 0x48 (entry "PHA" Implied 3 false Execute.pha)
+        set 0x68 (entry "PLA" Implied 4 false Execute.pla)
+        set 0x08 (entry "PHP" Implied 3 false Execute.php)
+        set 0x28 (entry "PLP" Implied 4 false Execute.plp)
+        set 0x20 (entry "JSR" Absolute 6 false Execute.jsr)
+        set 0x60 (entry "RTS" Implied 6 false Execute.rts)
+        set 0x00 (entry "BRK" Immediate 7 false Execute.brk) // ★Immediate=step が PC を +2 する（お手本忠実）
+        set 0x40 (entry "RTI" Implied 6 false Execute.rti)
         t
