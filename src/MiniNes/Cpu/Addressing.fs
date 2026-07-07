@@ -12,6 +12,15 @@ module Addressing =
         let hi, bus'' = Bus.read bus' (addr + 1us)
         ({ ctx with Bus = bus'' }, uint16 lo ||| (uint16 hi <<< 8))
 
+    // ★NES ハードウェアバグ: 間接 JMP で $xxFF のページ境界をまたぐと、上位バイトは
+    //   $xx00 から読む（$(xx+1)00 でなく）。6502 の有名な折返しバグを忠実に再現する。
+    let private readWordWithBug (ctx: CpuStepContext) (addr: uint16) =
+        let lo, bus' = Bus.read ctx.Bus addr
+        // 下位バイトだけ +1 して折り返す（上位ページは固定）。
+        let hiAddr = (addr &&& 0xFF00us) ||| uint16 ((byte addr + 1uy) &&& 0xFFuy)
+        let hi, bus'' = Bus.read bus' hiAddr
+        ({ ctx with Bus = bus'' }, uint16 lo ||| (uint16 hi <<< 8))
+
     let private pageCrossed (a: uint16) (b: uint16) =
         if (a &&& 0xFF00us) <> (b &&& 0xFF00us) then 1 else 0
 
@@ -36,8 +45,40 @@ module Addressing =
             // 6502 の uint16 加算は 0xFFFF で折り返す（&&& 0xFFFFus で明示）。
             let addr = (base' + uint16 ctx'.Cpu.X) &&& 0xFFFFus
             ok ctx' addr (pageCrossed base' addr)
+        | AbsoluteY ->
+            let ctx', base' = readWord ctx operandPc
+            let addr = (base' + uint16 ctx'.Cpu.Y) &&& 0xFFFFus
+            ok ctx' addr (pageCrossed base' addr)
+        | ZeroPage ->
+            let b, bus' = Bus.read ctx.Bus operandPc
+            ok { ctx with Bus = bus' } (uint16 b) 0
+        | ZeroPageX ->
+            let b, bus' = Bus.read ctx.Bus operandPc
+            // ★ゼロページ内で折り返す（0xFF+X が 0x1xx にならず 0x00〜へ回る）。
+            ok { ctx with Bus = bus' } (uint16 ((b + ctx.Cpu.X) &&& 0xFFuy)) 0
+        | ZeroPageY ->
+            let b, bus' = Bus.read ctx.Bus operandPc
+            ok { ctx with Bus = bus' } (uint16 ((b + ctx.Cpu.Y) &&& 0xFFuy)) 0
+        | Indirect ->
+            // JMP ($xxxx)。ポインタを読み、そこから実効アドレスを読む（★$xxFF 折返しバグ）。
+            let ctx', ptr = readWord ctx operandPc
+            let ctx'', addr = readWordWithBug ctx' ptr
+            ok ctx'' addr 0
+        | IndirectX ->
+            // (zp,X)。ゼロページ内で X を足したアドレスから実効アドレスを読む。
+            let b, bus' = Bus.read ctx.Bus operandPc
+            let zp = (b + ctx.Cpu.X) &&& 0xFFuy
+            let lo, bus'' = Bus.read bus' (uint16 zp)
+            let hi, bus''' = Bus.read bus'' (uint16 ((zp + 1uy) &&& 0xFFuy))
+            ok { ctx with Bus = bus''' } (uint16 lo ||| (uint16 hi <<< 8)) 0
+        | IndirectY ->
+            // (zp),Y。ゼロページから実効アドレスを読み、Y を足す（ページ跨ぎで +1 サイクル）。
+            let zp, bus' = Bus.read ctx.Bus operandPc
+            let lo, bus'' = Bus.read bus' (uint16 zp)
+            let hi, bus''' = Bus.read bus'' (uint16 ((zp + 1uy) &&& 0xFFuy))
+            let base' = uint16 lo ||| (uint16 hi <<< 8)
+            let addr = (base' + uint16 ctx.Cpu.Y) &&& 0xFFFFus
+            ok { ctx with Bus = bus''' } addr (pageCrossed base' addr)
         | Relative ->
             let offset, bus' = Bus.read ctx.Bus operandPc
             ok { ctx with Bus = bus' } (uint16 (int operandPc + 1 + int (int8 offset))) 0
-        // Task 2（ch2-2）で全モードを実装する。それまで未使用モードは仮に 0。
-        | _ -> ok ctx 0us 0
