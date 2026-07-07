@@ -228,6 +228,83 @@ module Execute =
     let cmp ctx r = cmpReg ctx.Cpu.A ctx r
     let cpy ctx r = cmpReg ctx.Cpu.Y ctx r
 
+    // ── インクリメント / デクリメント ──
+    let inc (ctx: CpuStepContext) (r: AddressResolution) =
+        let ctx', m = readAt ctx r.Address
+        let v = m + 1uy // 6502 の byte 加算は 0xFF で折り返す
+        let ctx'' = writeAt ctx' r.Address v
+        Ok { ctx'' with Cpu = setNZ ctx''.Cpu v }
+
+    let dec (ctx: CpuStepContext) (r: AddressResolution) =
+        let ctx', m = readAt ctx r.Address
+        let v = m - 1uy // 6502 の byte 減算は 0x00 で折り返す
+        let ctx'' = writeAt ctx' r.Address v
+        Ok { ctx'' with Cpu = setNZ ctx''.Cpu v }
+
+    let iny ctx _ =
+        let v = ctx.Cpu.Y + 1uy
+
+        Ok
+            { ctx with
+                Cpu = setNZ ctx.Cpu v |> fun c -> { c with Y = v } }
+
+    let dex ctx _ =
+        let v = ctx.Cpu.X - 1uy
+
+        Ok
+            { ctx with
+                Cpu = setNZ ctx.Cpu v |> fun c -> { c with X = v } }
+
+    let dey ctx _ =
+        let v = ctx.Cpu.Y - 1uy
+
+        Ok
+            { ctx with
+                Cpu = setNZ ctx.Cpu v |> fun c -> { c with Y = v } }
+
+    // ── シフト / ローテート ──
+    // ビット演算本体（値, キャリー入力 → 新値, キャリー出力）。
+    let private shl (v: byte) = (v <<< 1, v &&& 0x80uy <> 0uy)
+    let private shr (v: byte) = (v >>> 1, v &&& 0x01uy <> 0uy)
+
+    let private rolBit (v: byte) (cin: bool) =
+        ((v <<< 1) ||| (if cin then 1uy else 0uy), v &&& 0x80uy <> 0uy)
+
+    let private rorBit (v: byte) (cin: bool) =
+        ((v >>> 1) ||| (if cin then 0x80uy else 0uy), v &&& 0x01uy <> 0uy)
+
+    // Accumulator 版: A を変換して C/Z/N 更新。
+    let private rmwA (op: byte -> bool -> byte * bool) ctx =
+        let cin = StatusFlags.isSet ctx.Cpu.P StatusFlags.C
+        let v, cout = op ctx.Cpu.A cin
+        let p = StatusFlags.setIf ctx.Cpu.P StatusFlags.C cout
+
+        Ok
+            { ctx with
+                Cpu = setNZ { ctx.Cpu with A = v; P = p } v }
+
+    // メモリ RMW 版: read → 変換 → write → C/Z/N 更新。
+    let private rmwMem (op: byte -> bool -> byte * bool) ctx (r: AddressResolution) =
+        let ctx', m = readAt ctx r.Address
+        let cin = StatusFlags.isSet ctx'.Cpu.P StatusFlags.C
+        let v, cout = op m cin
+        let ctx'' = writeAt ctx' r.Address v
+        let p = StatusFlags.setIf ctx''.Cpu.P StatusFlags.C cout
+
+        Ok
+            { ctx'' with
+                Cpu = setNZ { ctx''.Cpu with P = p } v }
+
+    // ASL/LSR は キャリー入力を無視するアダプタ。ROL/ROR は cin を使う。
+    let aslA ctx _ = rmwA (fun v _ -> shl v) ctx
+    let aslM ctx r = rmwMem (fun v _ -> shl v) ctx r
+    let lsrA ctx _ = rmwA (fun v _ -> shr v) ctx
+    let lsrM ctx r = rmwMem (fun v _ -> shr v) ctx r
+    let rolA ctx _ = rmwA rolBit ctx
+    let rolM ctx r = rmwMem rolBit ctx r
+    let rorA ctx _ = rmwA rorBit ctx
+    let rorM ctx r = rmwMem rorBit ctx r
+
     // ── 分岐 ──
     // 分岐成立なら PC を r.Address へ。成立で +1 サイクル、さらにページ跨ぎで +1。
     let branchIf (cond: bool) (ctx: CpuStepContext) (r: AddressResolution) =
