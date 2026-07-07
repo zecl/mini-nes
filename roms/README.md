@@ -33,3 +33,17 @@ ld65 -C hello.cfg hello.o -o hello.nes
 ```
 
 `hello.nes`（40976 バイト）が生成される。
+
+## nestest（第2部 CPU 検証用・出典明記で同梱）
+
+`nestest.nes` / `nestest.log` は 6502 CPU の定番検証 ROM とその実行ログ（golden trace）。
+第2部で MiniNes の CPU を公式命令の範囲で 1 行ずつ突合し、バイト一致を機械検証するために使う。
+
+- 作者: Kevin Horton（nestest）
+- 出典: [christopherpow/nes-test-roms](https://github.com/christopherpow/nes-test-roms)（`other/nestest.nes` / `other/nestest.log`）
+- テスト用途で広く再配布されている定番 ROM。本教材では読者が段階タグを checkout してそのまま
+  テストを緑にできるよう、出典明記のうえ fixture として同梱する。
+
+★注記（メンテナ向け）: 元のエミュレータは方針として第三者 ROM を commit せず CI で DL するが、
+tutorial は写経体験を優先し同梱する（意図的な分岐）。tutorial を公開リポへ切り出す段階で、
+再配布可否と出典表記を再確認する。
