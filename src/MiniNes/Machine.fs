@@ -4,10 +4,11 @@ module MiniNes.Machine
 open System.IO
 open System.IO.Compression
 open MiniNes.Cartridge
+open MiniNes.Cpu
 
 // ★不変設計: Machine は「CPU レジスタ(CpuState)」と「メモリ側(BusState)」の組。
 //   どちらも不変レコード。実行するたびに新しい Machine を作って返す。
-type Machine = { Cpu: Cpu.CpuState; Bus: Bus.BusState }
+type Machine = { Cpu: CpuState; Bus: Bus.BusState }
 
 /// ROM バイト列を読み込み、CPU/PPU/Cartridge を結線して、リセットベクタ（$FFFC/$FFFD）から
 /// PC を設定した Machine を返す。
@@ -25,7 +26,7 @@ let loadRom (rom: byte[]) : Machine =
     let hi, bus = Bus.read bus 0xFFFDus
 
     let cpu =
-        { Cpu.initial () with
+        { CpuState.initial with
             PC = uint16 lo ||| (uint16 hi <<< 8) }
 
     { Cpu = cpu; Bus = bus }
@@ -52,10 +53,14 @@ let runUntilForever (m: Machine) (maxSteps: int) : Machine =
             if target = pc then stop <- true
 
         if not stop then
-            let cpu', bus' = Cpu.step cpu bus
-            cpu <- cpu'
-            bus <- bus'
-            i <- i + 1
+            // ★step は新 API＝CpuStepContext を受け Result を返す。CpuStepContext と Machine は
+            //   同名フィールド {Cpu;Bus} ゆえ型注釈で CpuStepContext と明示する。
+            match Cpu.step ({ Cpu = cpu; Bus = bus }: CpuStepContext) with
+            | Ok ctx' ->
+                cpu <- ctx'.Cpu
+                bus <- ctx'.Bus
+                i <- i + 1
+            | Error e -> failwithf "CPU エラー: %A (PC=$%04X)" e cpu.PC
 
     { Cpu = cpu; Bus = bus }
 

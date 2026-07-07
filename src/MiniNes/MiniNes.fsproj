@@ -9,7 +9,15 @@
     <Compile Include="Cartridge.fs" />
     <Compile Include="Ppu.fs" />
     <Compile Include="Bus.fs" />
-    <Compile Include="Cpu.fs" />
+    <Compile Include="Cpu/AddressingMode.fs" />
+    <Compile Include="Cpu/CpuState.fs" />
+    <Compile Include="Cpu/CpuError.fs" />
+    <Compile Include="Cpu/CpuStepContext.fs" />
+    <Compile Include="Cpu/Instruction.fs" />
+    <Compile Include="Cpu/Addressing.fs" />
+    <Compile Include="Cpu/Execute.fs" />
+    <Compile Include="Cpu/OpcodeTable.fs" />
+    <Compile Include="Cpu/Cpu.fs" />
     <Compile Include="Machine.fs" />
   </ItemGroup>
 
