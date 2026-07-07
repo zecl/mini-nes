@@ -9,6 +9,7 @@
     <Compile Include="CpuTests.fs" />
     <Compile Include="AddressingTests.fs" />
     <Compile Include="ExecuteLoadStoreTests.fs" />
+    <Compile Include="ExecuteArithTests.fs" />
     <Compile Include="CartridgeTests.fs" />
     <Compile Include="PpuTests.fs" />
     <Compile Include="MachineTests.fs" />

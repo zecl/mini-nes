@@ -164,6 +164,70 @@ module Execute =
             { ctx' with
                 Cpu = { ctx'.Cpu with P = p } }
 
+    // ── 演算（加減算） ──
+    // ADC: A = A + M + C。★V（符号付きオーバーフロー）= (A^r)&(M^r)&0x80、C = 結果>0xFF。
+    let adc (ctx: CpuStepContext) (r: AddressResolution) =
+        let ctx', m = readAt ctx r.Address
+        let cpu = ctx'.Cpu
+        let c = if StatusFlags.isSet cpu.P StatusFlags.C then 1 else 0
+        let sum = int cpu.A + int m + c
+        let result = byte sum
+        let v = ((cpu.A ^^^ result) &&& (m ^^^ result) &&& 0x80uy) <> 0uy
+        let p = StatusFlags.setIf cpu.P StatusFlags.C (sum > 0xFF)
+        let p = StatusFlags.setIf p StatusFlags.V v
+        let p = StatusFlags.setIf p StatusFlags.N (result &&& 0x80uy <> 0uy)
+        let p = StatusFlags.setIf p StatusFlags.Z (result = 0uy)
+
+        Ok
+            { ctx' with
+                Cpu = { cpu with A = result; P = p } }
+
+    // SBC = ADC(~M)（お手本と同じ形）。V = (A^r)&(mInv^r)&0x80、C = 結果>0xFF（借りが無い）。
+    let sbc (ctx: CpuStepContext) (r: AddressResolution) =
+        let ctx', m = readAt ctx r.Address
+        let cpu = ctx'.Cpu
+        let mInv = ~~~m
+        let c = if StatusFlags.isSet cpu.P StatusFlags.C then 1 else 0
+        let sum = int cpu.A + int mInv + c
+        let result = byte sum
+        let v = ((cpu.A ^^^ result) &&& (mInv ^^^ result) &&& 0x80uy) <> 0uy
+        let p = StatusFlags.setIf cpu.P StatusFlags.C (sum > 0xFF)
+        let p = StatusFlags.setIf p StatusFlags.V v
+        let p = StatusFlags.setIf p StatusFlags.N (result &&& 0x80uy <> 0uy)
+        let p = StatusFlags.setIf p StatusFlags.Z (result = 0uy)
+
+        Ok
+            { ctx' with
+                Cpu = { cpu with A = result; P = p } }
+
+    // ── 論理（A と M） ──
+    let private logic (f: byte -> byte -> byte) (ctx: CpuStepContext) (r: AddressResolution) =
+        let ctx', m = readAt ctx r.Address
+        let a = f ctx'.Cpu.A m
+
+        Ok
+            { ctx' with
+                Cpu = setNZ ctx'.Cpu a |> fun c -> { c with A = a } }
+
+    let andOp ctx r = logic (&&&) ctx r
+    let ora ctx r = logic (|||) ctx r
+    let eor ctx r = logic (^^^) ctx r
+
+    // ── 比較（A/X/Y と M）: C=reg>=M, Z=reg=M, N=(reg-M) の bit7 ──
+    let private cmpReg (reg: byte) (ctx: CpuStepContext) (r: AddressResolution) =
+        let ctx', m = readAt ctx r.Address
+        let result = int reg - int m
+        let p = StatusFlags.setIf ctx'.Cpu.P StatusFlags.C (reg >= m)
+        let p = StatusFlags.setIf p StatusFlags.Z (reg = m)
+        let p = StatusFlags.setIf p StatusFlags.N (result &&& 0x80 <> 0)
+
+        Ok
+            { ctx' with
+                Cpu = { ctx'.Cpu with P = p } }
+
+    let cmp ctx r = cmpReg ctx.Cpu.A ctx r
+    let cpy ctx r = cmpReg ctx.Cpu.Y ctx r
+
     // ── 分岐 ──
     // 分岐成立なら PC を r.Address へ。成立で +1 サイクル、さらにページ跨ぎで +1。
     let branchIf (cond: bool) (ctx: CpuStepContext) (r: AddressResolution) =
