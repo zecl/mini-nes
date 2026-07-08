@@ -86,3 +86,46 @@ let ``未対応マッパーは loadRom で明示的に失敗する`` () =
            0x00uy; 0x00uy; 0x00uy; 0x00uy; 0x00uy; 0x00uy; 0x00uy; 0x00uy |]
     let rom = Array.append header (Array.zeroCreate (2 * 16384))
     (fun () -> Machine.loadRom rom |> ignore) |> should throw typeof<System.Exception>
+
+[<Fact>]
+let ``UxROM demo ROM はバンク切替で NT に A と B の両方を書く`` () =
+    let rom = File.ReadAllBytes(Path.Combine(__SOURCE_DIRECTORY__, "..", "..", "roms", "uxrom-demo.nes"))
+    let mutable m = Machine.loadRom rom
+    // reset は vblank を数回待ってから NT を書くので runFrame を複数回回す（表示 ON まで・上限ガード）。
+    let mutable f = 0
+    while f < 10 && (Machine.ppuMask m &&& 0x08uy) = 0uy do
+        m <- Machine.runFrame m
+        f <- f + 1
+    let nt = Machine.nametable m
+    // NT $2000 の書き込み先付近に 'A'=$41 と 'B'=$42 が並ぶ。
+    // bank0 由来 'A' と bank1 由来 'B' が両方あることが、同一 $8000 の別バンク読みの証拠。
+    (nt |> Array.contains 0x41uy) |> should equal true
+    (nt |> Array.contains 0x42uy) |> should equal true
+
+[<Fact>]
+let ``UxROM demo ROM は画面ピクセルにも A と B を描く（CHR-RAM 転送込み）`` () =
+    let rom = File.ReadAllBytes(Path.Combine(__SOURCE_DIRECTORY__, "..", "..", "roms", "uxrom-demo.nes"))
+    let mutable m = Machine.loadRom rom
+    // 表示 ON まで回し（上限ガード）、ON 後にもう 1 フレーム描いてから画面を取る。
+    let mutable f = 0
+    while f < 10 && (Machine.ppuMask m &&& 0x08uy) = 0uy do
+        m <- Machine.runFrame m
+        f <- f + 1
+    let m = Machine.runFrame m
+    let rgba = Machine.renderToRgba m
+
+    // NT $208A = タイル座標 (10, 4) → 'A' は x=80..87、'B' は x=88..95（いずれも y=32..39）。
+    let tilePixels (tileX: int) =
+        [ for y in 32..39 do
+            for x in tileX * 8 .. tileX * 8 + 7 do
+                let i = (y * 256 + x) * 4
+                yield rgba.[i], rgba.[i + 1], rgba.[i + 2] ]
+
+    let a = tilePixels 10
+    let b = tilePixels 11
+    // 前景色が実在する（CHR-RAM が空だと全ピクセル同色＝真っ黒になる）。
+    // NT のタイル番号だけ見る検証の盲点（タイル未転送でも緑になる）をここで塞ぐ。
+    (a |> List.distinct |> List.length) |> should be (greaterThan 1)
+    (b |> List.distinct |> List.length) |> should be (greaterThan 1)
+    // 'A' と 'B' は別の字形＝同一 $8000 が選択バンクで別の中身を返した視覚的証拠。
+    a |> should not' (equal b)

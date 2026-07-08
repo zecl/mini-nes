@@ -68,3 +68,17 @@ tutorial は写経体験を優先し同梱する（意図的な分岐）。tutor
 
 範囲外（ドット単位 hit タイミング等で範囲 A では通せない）は**同梱しない**（gap 一覧は上記 acceptance ノート参照）:
 sprite_hit `07.screen_bottom` / `09.timing_basics` / `10.timing_order` ほか。
+
+## UxROM バンク切替デモ ROM（第4部・自作・同梱可）
+
+`uxrom-demo.nes` は UxROM（mapper 2）のバンク切替を 1 画面で証明する自作 ROM。
+bank 0 と bank 1 の同一アドレス $8000 に別タイル（'A'/'B'）を置き、選択バンクを切り替えて
+両方を画面に書く。CHR は UxROM の定番どおり **CHR-RAM**（ヘッダ CHR 0 個）で、タイル
+（`hello.chr` を流用・タイル番号 = ASCII）は PRG 固定バンクに埋め込み、起動時に
+$2006/$2007 で CHR-RAM へ転送する（実際の UxROM ゲームと同じ作法）。
+
+### ビルド
+```bash
+ca65 uxrom-demo.asm -o uxrom-demo.o
+ld65 -C uxrom-demo.cfg uxrom-demo.o -o uxrom-demo.nes
+```
