@@ -25,3 +25,22 @@ let ``NROM ROM は抽象化後も $8000 から読める（回帰）`` () =
     let m = Machine.loadRom rom
     // hello.nes は NROM。$FFFC/$FFFD のリセットベクタが読めて PC が $8000 台に入る。
     m.Cpu.PC |> should be (greaterThanOrEqualTo 0x8000us)
+
+[<Fact>]
+let ``UxROM write は下位ビットで PrgBank を選択する`` () =
+    let s = Mapper2.initial
+    (Mapper2.write s 3uy).PrgBank |> should equal 3
+    (Mapper2.write s 0uy).PrgBank |> should equal 0
+
+[<Fact>]
+let ``UxROM は $8000-$BFFF が可変バンク・$C000-$FFFF が最終バンク固定`` () =
+    // 8×16KB。各バンク全バイト = バンク番号。
+    let cart = Cartridge.parseINes (makeUxromRomBytes 8)
+    // 初期バンク 0
+    Mapper2.cpuRead Mapper2.initial cart 0x8000us |> should equal 0uy // bank 0
+    Mapper2.cpuRead Mapper2.initial cart 0xC000us |> should equal 7uy // 最終バンク(7)固定
+    // バンク 3 を選択
+    let s = Mapper2.write Mapper2.initial 3uy
+    Mapper2.cpuRead s cart 0x8000us |> should equal 3uy // bank 3
+    Mapper2.cpuRead s cart 0xBFFFus |> should equal 3uy // 可変窓の末尾も bank 3
+    Mapper2.cpuRead s cart 0xC000us |> should equal 7uy // 最終バンクは不変
