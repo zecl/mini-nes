@@ -8,10 +8,15 @@ module Ppu =
     let create () : PpuState = PpuState.create ()
     let initial : PpuState = create ()
 
-    // 描画イベント。可視ライン（0-239）の cycle 256 で 1 ライン描画。
+    // 描画イベント。可視ライン（0-239）の cycle 256 で BG→スプライトの順に 1 ライン描画。
     let private processDotEvents (state: PpuState) (cart: Cartridge) : PpuState =
         match state.Scanline, state.Cycle with
-        | sl, 256 when sl < PpuState.VBlankScanline - 1 -> PpuBackground.renderScanline state cart
+        | sl, 256 when sl < PpuState.VBlankScanline - 1 ->
+            let s1 = PpuBackground.renderScanline state cart
+            if s1.Mask &&& (PpuState.MaskBgEnable ||| PpuState.MaskSprEnable) <> 0uy then
+                let s2, slots = PpuSprites.evaluateSprites s1 cart sl
+                PpuSprites.renderSprites s2 cart sl slots
+            else s1
         | sl, _ when sl = PpuTiming.PreRenderLine -> PpuTiming.applyPreRender state state.Cycle
         | _ -> state
 

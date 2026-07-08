@@ -28,13 +28,14 @@ let read (bus: BusState) (addr: uint16) : byte * BusState =
     if addr < 0x2000us then
         bus.Ram.[int (addr &&& 0x07FFus)], bus
     elif addr < 0x4000us then
-        // $2002（PPUSTATUS）と $2007（PPUDATA）のみ扱う（8 バイト周期でミラー）。ch3-3 で $2007 を追加。
+        // $2002（PPUSTATUS）・$2004（OAMDATA）・$2007（PPUDATA）を扱う（8 バイト周期でミラー）。
         match bus.Ppu, bus.Cart with
         | Some p, cartOpt ->
             match addr &&& 0x0007us with
             | 0x0002us ->
                 let v, p' = Ppu.PpuRegisters.readStatus p
                 v, { bus with Ppu = Some p' }
+            | 0x0004us -> Ppu.PpuRegisters.readOamData p, bus
             | 0x0007us ->
                 match cartOpt with
                 | Some cart ->
@@ -62,6 +63,16 @@ let write (bus: BusState) (addr: uint16) (value: byte) : BusState =
         match bus.Ppu, bus.Cart with
         | Some p, Some cart -> { bus with Ppu = Some(Ppu.PpuRegisters.writeReg p cart (0x2000us ||| (addr &&& 0x0007us)) value) }
         | _ -> bus
+    // $4014: OAM DMA。$XX00-$XXFF の 256B を OAM へコピー。
+    elif addr = 0x4014us then
+        match bus.Ppu with
+        | Some p ->
+            let page = uint16 value <<< 8
+            for i in 0..255 do
+                let b, _ = read bus (page + uint16 i) // RAM/PRG から読む（read は値,bus）
+                p.Oam.[(int p.OamAddr + i) &&& 0xFF] <- b
+            bus
+        | None -> bus
     elif addr >= 0x6000us && addr < 0x8000us then
         bus.PrgRam.[int (addr - 0x6000us)] <- value
         bus

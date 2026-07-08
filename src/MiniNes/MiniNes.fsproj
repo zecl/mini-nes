@@ -12,6 +12,7 @@
     <Compile Include="Ppu/PpuMemory.fs" />
     <Compile Include="Ppu/PpuBackground.fs" />
     <Compile Include="Ppu/PpuTiming.fs" />
+    <Compile Include="Ppu/PpuSprites.fs" />
     <Compile Include="Ppu/PpuRegisters.fs" />
     <Compile Include="Ppu/Ppu.fs" />
     <Compile Include="Bus.fs" />

@@ -20,6 +20,7 @@
     <Compile Include="PpuLoopyTests.fs" />
     <Compile Include="PpuBackgroundTests.fs" />
     <Compile Include="PpuMemoryTests.fs" />
+    <Compile Include="PpuSpritesTests.fs" />
     <Compile Include="BusTests.fs" />
     <Compile Include="InterruptTests.fs" />
     <Compile Include="MachineTests.fs" />

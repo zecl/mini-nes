@@ -18,8 +18,18 @@ module PpuRegisters =
     let readStatus (ppu: PpuState) : byte * PpuState =
         ppu.Status, { ppu with Status = ppu.Status &&& ~~~PpuState.VBlankFlag; W = false }
 
-    // $2003/$2004: OAM は ch3-6 で拡張。ここでは OamAddr のみ。
+    // $2003: OamAddr のみ。
     let writeOamAddr (ppu: PpuState) (value: byte) : PpuState = { ppu with OamAddr = value }
+
+    // $2004 読み: OamAddr が指す OAM バイトをそのまま返す（副作用なし）。
+    let readOamData (ppu: PpuState) : byte = ppu.Oam.[int ppu.OamAddr]
+
+    // $2004 書き: OAM へ書いて OamAddr を+1。
+    let writeOamData (ppu: PpuState) (value: byte) : PpuState =
+        // OAM 属性バイト(offset2)は bits2-4 が実機で常に 0 として読み戻る。
+        let masked = if ppu.OamAddr &&& 0x03uy = 0x02uy then value &&& 0xE3uy else value
+        ppu.Oam.[int ppu.OamAddr] <- masked
+        { ppu with OamAddr = ppu.OamAddr + 1uy }
 
     // $2005: 1 回目=水平（coarseX→T[4:0], fineX→X）, 2 回目=垂直（coarseY→T[9:5], fineY→T[14:12]）。
     let writeScroll (ppu: PpuState) (value: byte) : PpuState =
@@ -57,7 +67,8 @@ module PpuRegisters =
         | 0x2000us -> writeCtrl ppu value
         | 0x2001us -> writeMask ppu value
         | 0x2003us -> writeOamAddr ppu value
+        | 0x2004us -> writeOamData ppu value
         | 0x2005us -> writeScroll ppu value
         | 0x2006us -> writePpuAddr ppu value
         | 0x2007us -> writePpuData ppu cart value
-        | _ -> ppu // $2004 は ch3-6・$2002 は読み取り専用
+        | _ -> ppu // $2002 は読み取り専用
