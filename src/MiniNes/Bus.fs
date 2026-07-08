@@ -7,13 +7,17 @@ module MiniNes.Bus
 open MiniNes.Cartridge
 
 // メモリ側の状態。型名は BusState（モジュール名 Bus と衝突しないように・模範解答と同じ流儀）。
+// PpuState が [<NoComparison; NoEquality>] のため、それを含む BusState も同様に明示する。
+[<NoComparison; NoEquality>]
 type BusState =
     { Ram: byte[] // $0000-$07FF（2KB・可変配列）
+      PrgRam: byte[] // $6000-$7FFF（8KB・blargg 結果領域・NROM の SRAM 相当）
       Cart: Cartridge option // $8000-$FFFF の PRG
       Ppu: Ppu.PpuState option } // $2000-$3FFF の PPU レジスタ
 
 let initial () =
     { Ram = Array.zeroCreate 0x800
+      PrgRam = Array.zeroCreate 0x2000
       Cart = None
       Ppu = None }
 
@@ -28,11 +32,13 @@ let read (bus: BusState) (addr: uint16) : byte * BusState =
         if (addr &&& 0x0007us) = 0x0002us then
             match bus.Ppu with
             | Some p ->
-                let v, p' = Ppu.readStatus p
+                let v, p' = Ppu.PpuRegisters.readStatus p
                 v, { bus with Ppu = Some p' }
             | None -> 0uy, bus
         else
             0uy, bus
+    elif addr >= 0x6000us && addr < 0x8000us then
+        bus.PrgRam.[int (addr - 0x6000us)], bus
     elif addr >= 0x8000us then
         match bus.Cart with
         | Some cart -> cart.Prg.[int (addr - 0x8000us) % cart.Prg.Length], bus
@@ -47,8 +53,11 @@ let write (bus: BusState) (addr: uint16) (value: byte) : BusState =
         bus.Ram.[int (addr &&& 0x07FFus)] <- value
         bus
     elif addr < 0x4000us then
-        match bus.Ppu with
-        | Some p -> { bus with Ppu = Some(Ppu.writeReg p (0x2000us ||| (addr &&& 0x0007us)) value) }
-        | None -> bus
+        match bus.Ppu, bus.Cart with
+        | Some p, Some cart -> { bus with Ppu = Some(Ppu.PpuRegisters.writeReg p cart (0x2000us ||| (addr &&& 0x0007us)) value) }
+        | _ -> bus
+    elif addr >= 0x6000us && addr < 0x8000us then
+        bus.PrgRam.[int (addr - 0x6000us)] <- value
+        bus
     else
         bus

@@ -16,6 +16,8 @@
     <Compile Include="NestestTests.fs" />
     <Compile Include="CartridgeTests.fs" />
     <Compile Include="PpuTests.fs" />
+    <Compile Include="PpuTimingTests.fs" />
+    <Compile Include="BusTests.fs" />
     <Compile Include="MachineTests.fs" />
   </ItemGroup>
 

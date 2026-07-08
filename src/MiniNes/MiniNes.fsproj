@@ -7,7 +7,13 @@
 
   <ItemGroup>
     <Compile Include="Cartridge.fs" />
-    <Compile Include="Ppu.fs" />
+    <Compile Include="Ppu/PpuState.fs" />
+    <Compile Include="Ppu/Palette.fs" />
+    <Compile Include="Ppu/PpuMemory.fs" />
+    <Compile Include="Ppu/PpuBackground.fs" />
+    <Compile Include="Ppu/PpuTiming.fs" />
+    <Compile Include="Ppu/PpuRegisters.fs" />
+    <Compile Include="Ppu/Ppu.fs" />
     <Compile Include="Bus.fs" />
     <Compile Include="Cpu/AddressingMode.fs" />
     <Compile Include="Cpu/CpuState.fs" />

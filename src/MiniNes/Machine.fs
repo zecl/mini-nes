@@ -5,16 +5,19 @@ open System.IO
 open System.IO.Compression
 open MiniNes.Cartridge
 open MiniNes.Cpu
+open MiniNes.Ppu
 
 // ★不変設計: Machine は「CPU レジスタ(CpuState)」と「メモリ側(BusState)」の組。
 //   どちらも不変レコード。実行するたびに新しい Machine を作って返す。
+// BusState が [<NoComparison; NoEquality>] のため、それを含む Machine も同様に明示する。
+[<NoComparison; NoEquality>]
 type Machine = { Cpu: CpuState; Bus: Bus.BusState }
 
 /// ROM バイト列を読み込み、CPU/PPU/Cartridge を結線して、リセットベクタ（$FFFC/$FFFD）から
 /// PC を設定した Machine を返す。
 let loadRom (rom: byte[]) : Machine =
     let cart = parseINes rom
-    let ppu = Ppu.initial ()
+    let ppu = Ppu.create ()
 
     let bus =
         { Bus.initial () with
@@ -67,7 +70,16 @@ let runUntilForever (m: Machine) (maxSteps: int) : Machine =
 /// 現在の画面を 256x240 の RGBA で返す。
 let renderToRgba (m: Machine) : byte[] =
     match m.Bus.Ppu, m.Bus.Cart with
-    | Some ppu, Some cart -> Ppu.renderBackground ppu cart
+    | Some ppu, Some cart ->
+        PpuBackground.renderFrame ppu cart // Task 1 は一発描画（ch3-4 で撤去）
+        let out = Array.zeroCreate<byte> (256 * 240 * 4)
+        for i in 0 .. 256 * 240 - 1 do
+            let argb = ppu.FrameBuffer.[i]
+            out.[i * 4] <- byte (argb >>> 16) // R
+            out.[i * 4 + 1] <- byte (argb >>> 8) // G
+            out.[i * 4 + 2] <- byte argb // B
+            out.[i * 4 + 3] <- 0xFFuy // A
+        out
     | _ -> Array.zeroCreate (256 * 240 * 4)
 
 /// テスト用アクセサ: ネームテーブル（VRAM 2KB）。
