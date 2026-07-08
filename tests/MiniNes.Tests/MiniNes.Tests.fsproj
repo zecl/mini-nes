@@ -25,6 +25,7 @@
     <Compile Include="BusTests.fs" />
     <Compile Include="InterruptTests.fs" />
     <Compile Include="MachineTests.fs" />
+    <Compile Include="MapperTests.fs" />
     <Compile Include="Support/BlarggRunner.fs" />
     <Compile Include="BlarggPpuTests.fs" />
   </ItemGroup>

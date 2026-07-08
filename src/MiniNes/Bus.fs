@@ -5,6 +5,7 @@
 module MiniNes.Bus
 
 open MiniNes.Cartridge
+open MiniNes.Mapper
 
 // メモリ側の状態。型名は BusState（モジュール名 Bus と衝突しないように・模範解答と同じ流儀）。
 // PpuState が [<NoComparison; NoEquality>] のため、それを含む BusState も同様に明示する。
@@ -13,12 +14,14 @@ type BusState =
     { Ram: byte[] // $0000-$07FF（2KB・可変配列）
       PrgRam: byte[] // $6000-$7FFF（8KB・blargg 結果領域・NROM の SRAM 相当）
       Cart: Cartridge option // $8000-$FFFF の PRG
+      Mapper: MapperState // $8000-$FFFF のバンク制御（不変・第4部で追加）
       Ppu: Ppu.PpuState option } // $2000-$3FFF の PPU レジスタ
 
 let initial () =
     { Ram = Array.zeroCreate 0x800
       PrgRam = Array.zeroCreate 0x2000
       Cart = None
+      Mapper = Nrom
       Ppu = None }
 
 /// メモリ読み。★（値, 新しい BusState）を返す。
@@ -48,7 +51,7 @@ let read (bus: BusState) (addr: uint16) : byte * BusState =
         bus.PrgRam.[int (addr - 0x6000us)], bus
     elif addr >= 0x8000us then
         match bus.Cart with
-        | Some cart -> cart.Prg.[int (addr - 0x8000us) % cart.Prg.Length], bus
+        | Some cart -> Mapper.cpuRead bus.Mapper cart addr, bus
         | None -> 0uy, bus
     else
         0uy, bus
@@ -76,5 +79,7 @@ let write (bus: BusState) (addr: uint16) (value: byte) : BusState =
     elif addr >= 0x6000us && addr < 0x8000us then
         bus.PrgRam.[int (addr - 0x6000us)] <- value
         bus
+    elif addr >= 0x8000us then
+        { bus with Mapper = Mapper.cpuWrite bus.Mapper addr value }
     else
         bus

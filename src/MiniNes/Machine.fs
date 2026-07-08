@@ -4,6 +4,7 @@ module MiniNes.Machine
 open System.IO
 open System.IO.Compression
 open MiniNes.Cartridge
+open MiniNes.Mapper
 open MiniNes.Cpu
 open MiniNes.Ppu
 
@@ -19,9 +20,15 @@ let loadRom (rom: byte[]) : Machine =
     let cart = parseINes rom
     let ppu = Ppu.create ()
 
+    let mapper =
+        match Mapper.create cart with
+        | Some m -> m
+        | None -> failwithf "未対応の Mapper: %d" cart.Mapper
+
     let bus =
         { Bus.initial () with
             Cart = Some cart
+            Mapper = mapper
             Ppu = Some ppu }
 
     // リセットベクタ $FFFC(下位)/$FFFD(上位) から開始 PC を読む（read は (値,新Bus) ゆえ受け直す）。
