@@ -2,26 +2,62 @@ namespace MiniNes.Ppu
 
 open MiniNes.Cartridge
 
-// $2000-$2007 レジスタの read/write。Task 1 は第1部相当の最小（$2000/$2001/$2006/$2007/PPUSTATUS）。
-// loopy 書き込み・ReadBuf・OAM は ch3-3/3-5/3-6 で拡張する。
+// $2000-$2007 レジスタの read/write。ch3-3 で loopy（V/T/X/W）正式版へ拡張した。
+// $2000 の NT ビット→T、$2005/$2006 の 2 回書き→T/X/V、$2007 の ReadBuf 遅延と VRAM 増分を扱う。
 module PpuRegisters =
     let private vramStep (ctrl: byte) : uint16 =
         if ctrl &&& PpuState.VramIncStep <> 0uy then 32us else 1us
 
-    // PPU 駆動（runFrame/tick）が入ったので実 Status を返す（第1部＋Task1 の「常時 vblank」暫定は撤去）。
-    // $2002 読みで VBlank フラグをクリア＋W ラッチをクリア（loopy の 2 回書き用）。
+    // $2000: Ctrl 更新＋T の NT ビット(bit10-11)を反映。
+    let writeCtrl (ppu: PpuState) (value: byte) : PpuState =
+        { ppu with Ctrl = value; T = (ppu.T &&& 0xF3FFus) ||| (uint16 (value &&& 0x03uy) <<< 10) }
+
+    let writeMask (ppu: PpuState) (value: byte) : PpuState = { ppu with Mask = value }
+
+    // $2002 読み: 実 Status を返し vblank ビットを落とし W ラッチをクリア。
     let readStatus (ppu: PpuState) : byte * PpuState =
         ppu.Status, { ppu with Status = ppu.Status &&& ~~~PpuState.VBlankFlag; W = false }
 
-    // $2000/$2001/$2006/$2007 の書き込み。Task 1 は暫定（$2006 を V に直接組む）。ch3-3 で loopy 正式化。
+    // $2003/$2004: OAM は ch3-6 で拡張。ここでは OamAddr のみ。
+    let writeOamAddr (ppu: PpuState) (value: byte) : PpuState = { ppu with OamAddr = value }
+
+    // $2005: 1 回目=水平（coarseX→T[4:0], fineX→X）, 2 回目=垂直（coarseY→T[9:5], fineY→T[14:12]）。
+    let writeScroll (ppu: PpuState) (value: byte) : PpuState =
+        if not ppu.W then
+            { ppu with T = (ppu.T &&& 0xFFE0us) ||| uint16 (value >>> 3); X = value &&& 0x07uy; W = true }
+        else
+            { ppu with
+                T = (ppu.T &&& 0x8C1Fus) ||| (uint16 (value &&& 0x07uy) <<< 12) ||| (uint16 (value >>> 3) <<< 5)
+                W = false }
+
+    // $2006: 1 回目=上位 6bit（T[13:8], bit14 は 0）, 2 回目=下位（T[7:0]）→ V=T。
+    let writePpuAddr (ppu: PpuState) (value: byte) : PpuState =
+        if not ppu.W then { ppu with T = (ppu.T &&& 0x00FFus) ||| (uint16 (value &&& 0x3Fuy) <<< 8); W = true }
+        else
+            let t = (ppu.T &&& 0xFF00us) ||| uint16 value
+            { ppu with T = t; V = t; W = false }
+
+    // $2007 読み: パレット($3F00+)は即返＋ReadBuf に下敷き VRAM、通常 VRAM は 1 回遅延。
+    let readData (ppu: PpuState) (cart: Cartridge) : byte * PpuState =
+        let addr = ppu.V &&& 0x3FFFus
+        let v' = ppu.V + vramStep ppu.Ctrl
+        if addr >= 0x3F00us then
+            (PpuMemory.read ppu cart addr, { ppu with V = v'; ReadBuf = PpuMemory.read ppu cart (addr &&& 0x2FFFus) })
+        else
+            (ppu.ReadBuf, { ppu with V = v'; ReadBuf = PpuMemory.read ppu cart addr })
+
+    // $2007 書き: VRAM へ書いて V を増分。
+    let writePpuData (ppu: PpuState) (cart: Cartridge) (value: byte) : PpuState =
+        PpuMemory.write ppu cart (ppu.V &&& 0x3FFFus) value
+        { ppu with V = ppu.V + vramStep ppu.Ctrl }
+
+    // レジスタ入口。$2000-$2007 を各 writer へ委譲。
     let writeReg (ppu: PpuState) (cart: Cartridge) (reg: uint16) (value: byte) : PpuState =
         match reg &&& 0x2007us with
-        | 0x2000us -> { ppu with Ctrl = value }
-        | 0x2001us -> { ppu with Mask = value }
-        | 0x2006us ->
-            if not ppu.W then { ppu with V = (uint16 value <<< 8) ||| (ppu.V &&& 0x00FFus); W = true }
-            else { ppu with V = (ppu.V &&& 0xFF00us) ||| uint16 value; W = false }
-        | 0x2007us ->
-            PpuMemory.write ppu cart ppu.V value
-            { ppu with V = ppu.V + vramStep ppu.Ctrl }
-        | _ -> ppu
+        | 0x2000us -> writeCtrl ppu value
+        | 0x2001us -> writeMask ppu value
+        | 0x2003us -> writeOamAddr ppu value
+        | 0x2005us -> writeScroll ppu value
+        | 0x2006us -> writePpuAddr ppu value
+        | 0x2007us -> writePpuData ppu cart value
+        | _ -> ppu // $2004 は ch3-6・$2002 は読み取り専用

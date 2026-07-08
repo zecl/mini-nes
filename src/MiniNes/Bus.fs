@@ -28,15 +28,21 @@ let read (bus: BusState) (addr: uint16) : byte * BusState =
     if addr < 0x2000us then
         bus.Ram.[int (addr &&& 0x07FFus)], bus
     elif addr < 0x4000us then
-        // 最小版で読めるのは $2002 のみ扱う（8 バイト周期でミラー）。
-        if (addr &&& 0x0007us) = 0x0002us then
-            match bus.Ppu with
-            | Some p ->
+        // $2002（PPUSTATUS）と $2007（PPUDATA）のみ扱う（8 バイト周期でミラー）。ch3-3 で $2007 を追加。
+        match bus.Ppu, bus.Cart with
+        | Some p, cartOpt ->
+            match addr &&& 0x0007us with
+            | 0x0002us ->
                 let v, p' = Ppu.PpuRegisters.readStatus p
                 v, { bus with Ppu = Some p' }
-            | None -> 0uy, bus
-        else
-            0uy, bus
+            | 0x0007us ->
+                match cartOpt with
+                | Some cart ->
+                    let v, p' = Ppu.PpuRegisters.readData p cart
+                    v, { bus with Ppu = Some p' }
+                | None -> 0uy, bus
+            | _ -> 0uy, bus
+        | None, _ -> 0uy, bus
     elif addr >= 0x6000us && addr < 0x8000us then
         bus.PrgRam.[int (addr - 0x6000us)], bus
     elif addr >= 0x8000us then
