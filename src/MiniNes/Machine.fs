@@ -67,6 +67,44 @@ let runUntilForever (m: Machine) (maxSteps: int) : Machine =
 
     { Cpu = cpu; Bus = bus }
 
+/// PPU を n ドット進め、NMI エッジがあれば bus に反映しつつ true を返す。
+let private tickPpu (bus: Bus.BusState) (dots: int) : Bus.BusState * bool =
+    match bus.Ppu, bus.Cart with
+    | Some ppu, Some cart ->
+        let ppu', nmi = Ppu.Ppu.tick ppu cart dots
+        { bus with Ppu = Some ppu' }, nmi
+    | _ -> bus, false
+
+/// 1 命令実行し、消費サイクル ×3 だけ PPU を進める。NMI エッジが立てば次に service する。
+/// 戻り値: (新Cpu, 新Bus, このstepでNMIエッジが立ったか)
+let private stepOnce (cpu: CpuState) (bus: Bus.BusState) : CpuState * Bus.BusState * bool =
+    let before = cpu.Cycles
+    match Cpu.step { Cpu = cpu; Bus = bus } with
+    | Ok ctx ->
+        let dots = int (ctx.Cpu.Cycles - before) * 3
+        let bus', nmi = tickPpu ctx.Bus dots
+        ctx.Cpu, bus', nmi
+    | Error e -> failwithf "CPU エラー: %A (PC=$%04X)" e cpu.PC
+
+/// 1 フレーム分（FrameCount が 1 増えるまで）CPU/PPU を駆動する。NMI エッジで serviceNmi を挟む。
+let runFrame (m: Machine) : Machine =
+    let startFrame =
+        match m.Bus.Ppu with Some p -> p.FrameCount | None -> 0UL
+    let mutable cpu = m.Cpu
+    let mutable bus = m.Bus
+    let mutable guard = 0
+    let frameOf (b: Bus.BusState) = match b.Ppu with Some p -> p.FrameCount | None -> 0UL
+    while frameOf bus = startFrame && guard < 100000 do
+        let cpu', bus', nmi = stepOnce cpu bus
+        cpu <- cpu'
+        bus <- bus'
+        if nmi then
+            let ctx = Interrupt.serviceNmi { Cpu = cpu; Bus = bus }
+            cpu <- ctx.Cpu
+            bus <- ctx.Bus
+        guard <- guard + 1
+    { Cpu = cpu; Bus = bus }
+
 /// 現在の画面を 256x240 の RGBA で返す。
 let renderToRgba (m: Machine) : byte[] =
     match m.Bus.Ppu, m.Bus.Cart with

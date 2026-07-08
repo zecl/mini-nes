@@ -8,11 +8,10 @@ module PpuRegisters =
     let private vramStep (ctrl: byte) : uint16 =
         if ctrl &&& PpuState.VramIncStep <> 0uy then 32us else 1us
 
-    // ★Task 1 はまだ PPU を駆動しない（driving は ch3-2）。第1部の「常時 vblank」を暫定継続して
-    //   Hello,World! の $2002 待ちループを通す（安全網）。実 Status への切替は ch3-2 で
-    //   PPU 駆動（runFrame/tick）導入と同時に行う。W ラッチのクリアは $2002 読みの正規副作用ゆえ残す。
+    // PPU 駆動（runFrame/tick）が入ったので実 Status を返す（第1部＋Task1 の「常時 vblank」暫定は撤去）。
+    // $2002 読みで VBlank フラグをクリア＋W ラッチをクリア（loopy の 2 回書き用）。
     let readStatus (ppu: PpuState) : byte * PpuState =
-        0x80uy, { ppu with W = false }
+        ppu.Status, { ppu with Status = ppu.Status &&& ~~~PpuState.VBlankFlag; W = false }
 
     // $2000/$2001/$2006/$2007 の書き込み。Task 1 は暫定（$2006 を V に直接組む）。ch3-3 で loopy 正式化。
     let writeReg (ppu: PpuState) (cart: Cartridge) (reg: uint16) (value: byte) : PpuState =
