@@ -44,3 +44,45 @@ let ``UxROM は $8000-$BFFF が可変バンク・$C000-$FFFF が最終バンク�
     Mapper2.cpuRead s cart 0x8000us |> should equal 3uy // bank 3
     Mapper2.cpuRead s cart 0xBFFFus |> should equal 3uy // 可変窓の末尾も bank 3
     Mapper2.cpuRead s cart 0xC000us |> should equal 7uy // 最終バンクは不変
+
+[<Fact>]
+let ``UxROM は $8000 書き込みで Bus 読みのバンクが切り替わる（経路全体）`` () =
+    // 8×16KB・各バンク全バイト = バンク番号の合成 UxROM ROM。
+    let m = Machine.loadRom (makeUxromRomBytes 8)
+    let bus0 = m.Bus
+
+    // 初期（バンク 0）: $8000 = bank 0、$C000 = 最終バンク(7)固定。
+    fst (Bus.read bus0 0x8000us) |> should equal 0uy
+    fst (Bus.read bus0 0xC000us) |> should equal 7uy
+
+    // $8000 へ 5 を書く → 可変窓が bank 5 に。
+    let bus1 = Bus.write bus0 0x8000us 5uy
+    fst (Bus.read bus1 0x8000us) |> should equal 5uy
+    fst (Bus.read bus1 0xC000us) |> should equal 7uy // 最終バンクは不変
+
+    // さらに 2 を書く → bank 2 に。
+    let bus2 = Bus.write bus1 0x8000us 2uy
+    fst (Bus.read bus2 0x8000us) |> should equal 2uy
+
+[<Fact>]
+let ``UxROM はバンク数を超える選択値を modulo で wrap する`` () =
+    // 4×16KB（numBanks=4）。
+    let m = Machine.loadRom (makeUxromRomBytes 4)
+    // 6 を書く → 6 % 4 = 2 → bank 2。
+    let bus = Bus.write m.Bus 0x8000us 6uy
+    fst (Bus.read bus 0x8000us) |> should equal 2uy
+    // 最終バンク（$C000）は 3。
+    fst (Bus.read bus 0xC000us) |> should equal 3uy
+
+[<Fact>]
+let ``未対応マッパーは loadRom で明示的に失敗する`` () =
+    // mapper 99（未対応）: byte6 上位ニブル=3(0x30), byte7 上位ニブル=6(0x60) → 0x63=99。
+    let header =
+        [| 0x4Euy; 0x45uy; 0x53uy; 0x1Auy
+           0x02uy // PRG 32KB
+           0x00uy // CHR-RAM
+           0x30uy // mapper 下位=3
+           0x60uy // mapper 上位=6 → 0x63 = 99
+           0x00uy; 0x00uy; 0x00uy; 0x00uy; 0x00uy; 0x00uy; 0x00uy; 0x00uy |]
+    let rom = Array.append header (Array.zeroCreate (2 * 16384))
+    (fun () -> Machine.loadRom rom |> ignore) |> should throw typeof<System.Exception>
