@@ -3,15 +3,17 @@ namespace MiniNes.Ppu
 open MiniNes.Cartridge
 
 // PPU オーケストレータ。step は CPU 1 サイクルにつき 3 回呼ばれるホットパス。
-// Task 1 では per-scanline 描画は未実装（ch3-4）。pre-render の垂直コピーのみ処理する。
+// 可視ラインの cycle 256 で renderScanline、pre-render では垂直コピーのみ処理する。
 module Ppu =
     let create () : PpuState = PpuState.create ()
     let initial : PpuState = create ()
 
-    // 描画イベント（Task 1 は pre-render の applyPreRender のみ。可視ラインの描画は ch3-4）。
-    let private processDotEvents (state: PpuState) (_cart: Cartridge) : PpuState =
-        if state.Scanline = PpuTiming.PreRenderLine then PpuTiming.applyPreRender state state.Cycle
-        else state
+    // 描画イベント。可視ライン（0-239）の cycle 256 で 1 ライン描画。
+    let private processDotEvents (state: PpuState) (cart: Cartridge) : PpuState =
+        match state.Scanline, state.Cycle with
+        | sl, 256 when sl < PpuState.VBlankScanline - 1 -> PpuBackground.renderScanline state cart
+        | sl, _ when sl = PpuTiming.PreRenderLine -> PpuTiming.applyPreRender state state.Cycle
+        | _ -> state
 
     // 1 ドット進める。戻り値の bool = NMI エッジ。
     let step (state: PpuState) (cart: Cartridge) : struct (PpuState * bool) =

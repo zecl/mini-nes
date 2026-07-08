@@ -14,8 +14,19 @@ let romPath = Path.Combine(here, "roms", "hello.nes")
 let outPath = Path.Combine(here, "minines-hello.png")
 
 let rom = File.ReadAllBytes romPath
-let m = loadRom rom
-runUntilForever m 100000 // forever ループ到達まで最大 10 万命令 step
+let initial = loadRom rom
+// ★.fsx トップレベルは同名 let の再束縛（シャドーイング）を許さない（FS0037）ため、
+//   段階ごとに別名を付ける（関数内ローカルなら再束縛可・トップレベル特有の制約）。
+let afterInit = runUntilForever initial 100000 // init 実行（VRAM 構築・forever ループ到達）
+// ★hello.nes は reset で vblank を複数回待ってから PPUMASK を書く（MachineTests と同じ理由）。
+//   さらに、その書き込みは vblank 中に起きるため「表示 ON になったフレーム」自体はまだ
+//   BG 無効のまま描画済み（黒/背景色一色）。表示 ON 確認後にもう 1 フレーム進めて初めて絵が出る。
+let mutable m = afterInit
+let mutable frame = 0
+while frame < 10 && (ppuMask m &&& 0x08uy) = 0uy do
+    m <- runFrame m
+    frame <- frame + 1
+m <- runFrame m // 表示 ON 後の 1 フレーム（この回で BG が実際に描かれる）
 savePng m outPath
 
 printfn "MiniNes 実行完了 → %s を出力" outPath

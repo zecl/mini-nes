@@ -105,20 +105,19 @@ let runFrame (m: Machine) : Machine =
         guard <- guard + 1
     { Cpu = cpu; Bus = bus }
 
-/// 現在の画面を 256x240 の RGBA で返す。
+/// 現在の画面を 256x240 の RGBA で返す（駆動中に蓄積済みの FrameBuffer を変換するだけ）。
 let renderToRgba (m: Machine) : byte[] =
-    match m.Bus.Ppu, m.Bus.Cart with
-    | Some ppu, Some cart ->
-        PpuBackground.renderFrame ppu cart // Task 1 は一発描画（ch3-4 で撤去）
+    match m.Bus.Ppu with
+    | Some ppu ->
         let out = Array.zeroCreate<byte> (256 * 240 * 4)
         for i in 0 .. 256 * 240 - 1 do
             let argb = ppu.FrameBuffer.[i]
-            out.[i * 4] <- byte (argb >>> 16) // R
-            out.[i * 4 + 1] <- byte (argb >>> 8) // G
-            out.[i * 4 + 2] <- byte argb // B
-            out.[i * 4 + 3] <- 0xFFuy // A
+            out.[i * 4] <- byte (argb >>> 16)
+            out.[i * 4 + 1] <- byte (argb >>> 8)
+            out.[i * 4 + 2] <- byte argb
+            out.[i * 4 + 3] <- 0xFFuy
         out
-    | _ -> Array.zeroCreate (256 * 240 * 4)
+    | None -> Array.zeroCreate (256 * 240 * 4)
 
 /// テスト用アクセサ: ネームテーブル（VRAM 2KB）。
 let nametable (m: Machine) : byte[] =

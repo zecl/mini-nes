@@ -48,19 +48,47 @@ module PpuBackground =
     let copyHorizontal (v: uint16) (t: uint16) : uint16 =
         (v &&& ~~~0x041Fus) ||| (t &&& 0x041Fus)
 
-    // ネームテーブル $2000 の 32×30 タイルを一発で FrameBuffer に展開する（第1部互換）。
-    // 属性は単一パレット固定（背景パレット 0）。スクロール無し。ch3-4 で per-scanline 版に置き換える。
-    let renderFrame (ppu: PpuState) (cart: Cartridge) : unit =
-        let patBase = if ppu.Ctrl &&& PpuState.CtrlBgPattern <> 0uy then 0x1000us else 0x0000us
-        for tileRow in 0..29 do
-            for tileCol in 0..31 do
-                let tile = uint16 ppu.Vram.[(tileRow * 32 + tileCol) &&& 0x7FF]
-                for py in 0..7 do
-                    let lo = PpuMemory.read ppu cart (patBase + tile * 16us + uint16 py)
-                    let hi = PpuMemory.read ppu cart (patBase + tile * 16us + uint16 py + 8us)
-                    for px in 0..7 do
-                        let bit = 7 - px
-                        let colorIdx = int ((lo >>> bit) &&& 1uy) ||| (int ((hi >>> bit) &&& 1uy) <<< 1)
-                        let nesColor = PpuMemory.read ppu cart (0x3F00us + uint16 colorIdx)
-                        let argb = Palette.nesColors.[int nesColor &&& 0x3F]
-                        ppu.FrameBuffer.[(tileRow * 8 + py) * 256 + (tileCol * 8 + px)] <- argb
+    // 1 スキャンラインの BG 描画（33 タイル fetch → fineX ずらして 256px 切り出し）。
+    let renderScanline (state: PpuState) (cart: Cartridge) : PpuState =
+        let baseIdx = state.Scanline * 256
+        let bgColor = Palette.nesColors.[int (PpuMemory.read state cart 0x3F00us) &&& 0x3F]
+
+        if state.Mask &&& PpuState.MaskBgEnable = 0uy then
+            for px in 0..255 do
+                state.FrameBuffer.[baseIdx + px] <- bgColor
+                state.BgLine.[px] <- 0uy
+            state
+        else
+            let ctrl = state.Ctrl
+            let fineX = int state.X
+            let mutable v = copyHorizontal state.V state.T
+            let srcColorBit = Array.zeroCreate<byte> (33 * 8)
+            let srcPal = Array.zeroCreate<byte> (33 * 8)
+
+            for tile in 0..32 do
+                let tileIdx = PpuMemory.read state cart (nametableAddr v)
+                let pal = attributePalette v (PpuMemory.read state cart (attributeAddr v))
+                let row = fineY v
+                let lo = PpuMemory.read state cart (patternRowAddr ctrl tileIdx row 0)
+                let hi = PpuMemory.read state cart (patternRowAddr ctrl tileIdx row 1)
+                for bit in 0..7 do
+                    let shift = 7 - bit
+                    let colorBit = ((int lo >>> shift) &&& 1) ||| (((int hi >>> shift) &&& 1) <<< 1)
+                    srcColorBit.[tile * 8 + bit] <- byte colorBit
+                    srcPal.[tile * 8 + bit] <- pal
+                v <- incrementCoarseX v
+
+            for px in 0..255 do
+                let s = px + fineX
+                let colorBit = int srcColorBit.[s]
+                let pal = int srcPal.[s]
+                let argb =
+                    if colorBit = 0 then bgColor
+                    else Palette.nesColors.[int (PpuMemory.read state cart (0x3F00us + uint16 (pal * 4 + colorBit))) &&& 0x3F]
+                state.BgLine.[px] <- byte colorBit
+                if px < 8 && state.Mask &&& PpuState.MaskBgLeftClip = 0uy then
+                    state.FrameBuffer.[baseIdx + px] <- bgColor
+                else
+                    state.FrameBuffer.[baseIdx + px] <- argb
+
+            { state with V = incrementFineY v }
