@@ -47,3 +47,24 @@ ld65 -C hello.cfg hello.o -o hello.nes
 ★注記（メンテナ向け）: 元のエミュレータは方針として第三者 ROM を commit せず CI で DL するが、
 tutorial は写経体験を優先し同梱する（意図的な分岐）。tutorial を公開リポへ切り出す段階で、
 再配布可否と出典表記を再確認する。
+
+## blargg PPU テスト（第3部 PPU 検証用・`ppu/` 配下・出典明記で同梱）
+
+`ppu/*.nes` は第3部（ch3-8）の受け入れゲート＝MiniNes で実際にパスさせる curated サブセット。
+「範囲 A（スキャンライン粒度＋命令境界
+サイクル・NMI レース補正無し）で正当に PASS する」ことを実測確認した 14 本のみを同梱する。
+
+- 作者: Shay Green（blargg）
+- 出典: [christopherpow/nes-test-roms](https://github.com/christopherpow/nes-test-roms)
+  （`blargg_ppu_tests_2005.09.15b/` ・ `ppu_vbl_nmi/rom_singles/` ・ `sprite_hit_tests_2005.10.05/`）
+- テスト用途で広く再配布されている定番 ROM。読者が段階タグ（ch3-8）を checkout してそのまま
+  `dotnet test` を緑にできるよう、出典明記のうえ fixture として同梱する。
+
+同梱 14 本（全て NROM / mapper 0）:
+- `blargg_ppu_tests_2005`（画面 result code "$01" 判定）: `palette_ram.nes` / `vram_access.nes` / `sprite_ram.nes`
+- `ppu_vbl_nmi`（$6000 プロトコル判定）: `01-vbl_basics.nes` / `04-nmi_control.nes` / `09-even_odd_frames.nes`
+- `sprite_hit_tests`（画面 "PASSED" 判定）: `01.basics` / `02.alignment` / `03.corners` / `04.flip` /
+  `05.left_clip` / `06.right_edge` / `08.double_height` / `11.edge_timing`
+
+範囲外（ドット単位 hit タイミング等で範囲 A では通せない）は**同梱しない**（gap 一覧は上記 acceptance ノート参照）:
+sprite_hit `07.screen_bottom` / `09.timing_basics` / `10.timing_order` ほか。

@@ -25,6 +25,8 @@
     <Compile Include="BusTests.fs" />
     <Compile Include="InterruptTests.fs" />
     <Compile Include="MachineTests.fs" />
+    <Compile Include="Support/BlarggRunner.fs" />
+    <Compile Include="BlarggPpuTests.fs" />
   </ItemGroup>
 
   <ItemGroup>
@@ -37,6 +39,13 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\MiniNes\MiniNes.fsproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\roms\ppu\*.nes">
+      <Link>roms/ppu/%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
 
 </Project>

@@ -75,8 +75,10 @@ let private tickPpu (bus: Bus.BusState) (dots: int) : Bus.BusState * bool =
         { bus with Ppu = Some ppu' }, nmi
     | _ -> bus, false
 
-/// 1 命令実行し、消費サイクル ×3 だけ PPU を進める。NMI エッジが立てば次に service する。
-/// 戻り値: (新Cpu, 新Bus, このstepでNMIエッジが立ったか)
+/// 1 命令実行し、消費サイクル ×3 だけ PPU を進める。
+/// 戻り値の bool = vblank 突入 NMI エッジのみ（advanceClock 由来）。
+/// ★arm NMI（$2000 書込由来の NmiPending）はここでは消費しない＝下の advanceInstruction が
+///   1 命令遅延で配送する。
 let private stepOnce (cpu: CpuState) (bus: Bus.BusState) : CpuState * Bus.BusState * bool =
     let before = cpu.Cycles
     match Cpu.step { Cpu = cpu; Bus = bus } with
@@ -86,7 +88,36 @@ let private stepOnce (cpu: CpuState) (bus: Bus.BusState) : CpuState * Bus.BusSta
         ctx.Cpu, bus', nmi
     | Error e -> failwithf "CPU エラー: %A (PC=$%04X)" e cpu.PC
 
-/// 1 フレーム分（FrameCount が 1 増えるまで）CPU/PPU を駆動する。NMI エッジで serviceNmi を挟む。
+/// arm NMI（NmiPending）を取り出してクリアする。戻り値 bool = 取り出せたか。
+let private takeArmPending (bus: Bus.BusState) : Bus.BusState * bool =
+    match bus.Ppu with
+    | Some p when p.NmiPending -> { bus with Ppu = Some { p with NmiPending = false } }, true
+    | _ -> bus, false
+
+/// 1 命令進める共通ルーチン。NMI 配送タイミングは:
+///   - vblank 突入 NMI（advanceClock 由来）= 命令直後に即配送。
+///   - arm NMI（$2000 で enable 時に VBL 立ち）= 「前命令で立った分」を今命令の後に配送（1 命令遅延）。
+///     ★blargg 04-nmi_control #11「immediate occurrence should be after NEXT instruction」に対応。
+///     実 6502 では $2000 書込が命令末サイクルで起きるため NMI 認識が 1 命令分遅れる（Core は
+///     WantNmi→LastNmi の 1 サイクル遅延で表現）。MiniNes は命令粒度ゆえ 1 命令遅延で近似する。
+/// 二重発火防止: vblank と arm が同時でも serviceNmi は 1 回に畳む（nmi の OR）。
+let private advanceInstruction (cpu: CpuState) (bus: Bus.BusState) : CpuState * Bus.BusState =
+    // 前命令で arm された NMI を先に取り出す（今命令が新たに arm する分と混ざらないよう先にクリア）。
+    let bus0, armToService = takeArmPending bus
+    let cpu', bus', vblankNmi = stepOnce cpu bus0
+    if vblankNmi || armToService then
+        let ctx = Interrupt.serviceNmi { Cpu = cpu'; Bus = bus' }
+        ctx.Cpu, ctx.Bus
+    else
+        cpu', bus'
+
+/// 1 命令実行し、NMI 配送まで済ませた新しい Machine を返す。
+/// blargg ランナー（PC ハング検出・ネームテーブル走査）が命令粒度で回すために使う。
+let step (m: Machine) : Machine =
+    let cpu, bus = advanceInstruction m.Cpu m.Bus
+    { Cpu = cpu; Bus = bus }
+
+/// 1 フレーム分（FrameCount が 1 増えるまで）CPU/PPU を駆動する。NMI 配送は advanceInstruction が扱う。
 let runFrame (m: Machine) : Machine =
     let startFrame =
         match m.Bus.Ppu with Some p -> p.FrameCount | None -> 0UL
@@ -95,13 +126,9 @@ let runFrame (m: Machine) : Machine =
     let mutable guard = 0
     let frameOf (b: Bus.BusState) = match b.Ppu with Some p -> p.FrameCount | None -> 0UL
     while frameOf bus = startFrame && guard < 100000 do
-        let cpu', bus', nmi = stepOnce cpu bus
+        let cpu', bus' = advanceInstruction cpu bus
         cpu <- cpu'
         bus <- bus'
-        if nmi then
-            let ctx = Interrupt.serviceNmi { Cpu = cpu; Bus = bus }
-            cpu <- ctx.Cpu
-            bus <- ctx.Bus
         guard <- guard + 1
     { Cpu = cpu; Bus = bus }
 

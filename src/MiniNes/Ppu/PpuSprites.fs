@@ -87,7 +87,15 @@ module PpuSprites =
                         if colorBit <> 0 then
                             let bgOpaque = state.BgLine.[px] <> 0uy
                             if slot.OamIdx = 0 && bgOpaque && px <> 255 then
-                                if state.Mask &&& PpuState.MaskBgEnable <> 0uy then sprite0Hit <- true
+                                // 左端 8px は左端クリップ（$2001 の BG bit1 または スプライト bit2 が
+                                // 無効）なら sprite 0 hit しない（nesdev 仕様。★Core はこの抑止を
+                                // 実装しておらず blargg 05.left_clip を通す＝MiniNes は Core 超えで正す）。
+                                let leftClipActive =
+                                    px < 8
+                                    && (state.Mask &&& PpuState.MaskBgLeftClip = 0uy
+                                        || state.Mask &&& PpuState.MaskSprLeftClip = 0uy)
+                                if state.Mask &&& PpuState.MaskBgEnable <> 0uy && not leftClipActive then
+                                    sprite0Hit <- true
                             let shouldDraw = not slot.BehindBg || not bgOpaque
                             let notMasked = px >= 8 || state.Mask &&& PpuState.MaskSprLeftClip <> 0uy
                             if shouldDraw && notMasked then

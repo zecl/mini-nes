@@ -35,7 +35,11 @@ type PpuState =
 
       // --- スキャンライン BG 不透明マップ（sprite 0 ヒット判定用）---
       // 0 = 透明, 1〜3 = 不透明（BG カラーインデックス）
-      BgLine: byte[] }
+      BgLine: byte[]
+
+      // --- NMI arm フラグ（$2000 書込で NMI-enable が 0→1 になった時に既に VBlank 中なら即発火）---
+      // レベルトリガの基本仕様。Machine.stepOnce が命令後に消費して NMI エッジへ変換する。
+      NmiPending: bool }
 
 module PpuState =
     // PPUSTATUS ($2002)
@@ -81,4 +85,5 @@ module PpuState =
           Palette = Array.zeroCreate 32
           Scanline = 0; Cycle = 0; FrameCount = 0UL
           FrameBuffer = Array.zeroCreate (256 * 240)
-          BgLine = Array.zeroCreate 256 }
+          BgLine = Array.zeroCreate 256
+          NmiPending = false }
