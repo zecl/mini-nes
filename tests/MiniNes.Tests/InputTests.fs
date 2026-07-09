@@ -78,3 +78,51 @@ let ``Bus 経由: $4016 ストローブ→シリアル 8 連読で注入ボタ�
 let ``Bus 経由: $4017 の読みは 0 固定（2P 未接続の現仕様を特性化）`` () =
     let bus = freshBus ()
     fst (Bus.read bus 0x4017us) |> should equal 0uy
+
+open System.IO
+
+let private loadInputDemo () =
+    let rom = File.ReadAllBytes(Path.Combine(__SOURCE_DIRECTORY__, "..", "..", "roms", "input-demo.nes"))
+    Machine.loadRom rom
+
+/// 表示 ON まで回し、さらに n フレーム走らせる（MachineTests.runUntilDisplayOn と同じ理由）。
+let private runFrames (m: Machine.Machine) (n: int) : Machine.Machine =
+    let mutable m = m
+    let mutable f = 0
+    while f < 10 && (Machine.ppuMask m &&& 0x08uy) = 0uy do
+        m <- Machine.runFrame m
+        f <- f + 1
+    for _ in 1..n do
+        m <- Machine.runFrame m
+    m
+
+[<Fact>]
+let ``入力デモ ROM: A+Start 注入で NT に 'A' と 'T' が現れ他は '.'`` () =
+    let m = Machine.setButtons (loadInputDemo ()) 0b00001001uy // A+Start
+    let m = runFrames m 3
+    let nt = Machine.nametable m
+    nt |> Array.contains 0x41uy |> should equal true // 'A'
+    nt |> Array.contains 0x54uy |> should equal true // 'T'(Start)
+    nt |> Array.contains 0x42uy |> should equal false // 'B' は非押下
+    nt |> Array.contains 0x52uy |> should equal false // 'R' は非押下
+    nt |> Array.contains 0x2Euy |> should equal true // '.' が存在（非押下マス）
+
+[<Fact>]
+let ``入力デモ ROM: 注入を Right のみに変えると表示が追従する`` () =
+    let m = Machine.setButtons (loadInputDemo ()) 0b10000000uy // Right
+    let m = runFrames m 3
+    let nt = Machine.nametable m
+    nt |> Array.contains 0x52uy |> should equal true // 'R'
+    nt |> Array.contains 0x41uy |> should equal false // 'A' は非押下
+
+[<Fact>]
+let ``入力デモ ROM: 表示に前景色が実在する（真っ黒でない）`` () =
+    let m = Machine.setButtons (loadInputDemo ()) 0b00000001uy
+    let m = runFrames m 3
+    let rgba = Machine.renderToRgba m
+    // 背景色（パレット $0F=黒）以外のピクセルが存在する（MapperTests の実ピクセル検証と同型）
+    let mutable hasForeground = false
+    for i in 0 .. 4 .. rgba.Length - 4 do
+        if rgba.[i] <> rgba.[0] || rgba.[i + 1] <> rgba.[1] || rgba.[i + 2] <> rgba.[2] then
+            hasForeground <- true
+    hasForeground |> should equal true

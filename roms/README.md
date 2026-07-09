@@ -82,3 +82,15 @@ $2006/$2007 で CHR-RAM へ転送する（実際の UxROM ゲームと同じ作�
 ca65 uxrom-demo.asm -o uxrom-demo.o
 ld65 -C uxrom-demo.cfg uxrom-demo.o -o uxrom-demo.nes
 ```
+
+## コントローラ入力デモ ROM（第5部・自作・同梱可）
+
+`input-demo.nes` は毎フレーム $4016 をポーリングし、押下ボタンを `A B S T U D L R`
+（非押下は `.`）で画面に表示する自作 ROM。ストローブ 1→0 → 8 回シリアル読みの
+標準イディオムを実 6502 コードで示す。CHR は `hello.chr` を流用（タイル番号 = ASCII）。
+
+### ビルド
+```bash
+ca65 input-demo.asm -o input-demo.o
+ld65 -C input-demo.cfg input-demo.o -o input-demo.nes
+```
