@@ -9,6 +9,8 @@
     <Compile Include="Cartridge.fs" />
     <Compile Include="Mapper/Mapper2.fs" />
     <Compile Include="Mapper/MapperState.fs" />
+    <Compile Include="Input/NesButton.fs" />
+    <Compile Include="Input/Controller.fs" />
     <Compile Include="Ppu/PpuState.fs" />
     <Compile Include="Ppu/Palette.fs" />
     <Compile Include="Ppu/PpuMemory.fs" />

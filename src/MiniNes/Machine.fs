@@ -7,6 +7,7 @@ open MiniNes.Cartridge
 open MiniNes.Mapper
 open MiniNes.Cpu
 open MiniNes.Ppu
+open MiniNes.Input
 
 // ★不変設計: Machine は「CPU レジスタ(CpuState)」と「メモリ側(BusState)」の組。
 //   どちらも不変レコード。実行するたびに新しい Machine を作って返す。
@@ -138,6 +139,11 @@ let runFrame (m: Machine) : Machine =
         bus <- bus'
         guard <- guard + 1
     { Cpu = cpu; Bus = bus }
+
+/// フロントエンドからのボタン状態反映（bit0=A, 1=B, 2=Select, 3=Start, 4=Up, 5=Down, 6=Left, 7=Right）。
+/// 毎フレーム頭に注入する（入力粒度はフレーム単位・遅延最大 1 フレーム）。
+let setButtons (m: Machine) (buttons: byte) : Machine =
+    { m with Bus = { m.Bus with Controller = Controller.setButtons m.Bus.Controller buttons } }
 
 /// 現在の画面を 256x240 の RGBA で返す（駆動中に蓄積済みの FrameBuffer を変換するだけ）。
 let renderToRgba (m: Machine) : byte[] =
