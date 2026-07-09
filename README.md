@@ -62,3 +62,20 @@ savePng m "minines-hello.png"
 - 出力は**黒背景＋白文字**。第1部 MVP は**色を省略**している（属性テーブルは単一パレット固定・色は第2部以降）。仕様どおり。
 - MiniNes は現時点で「Hello, World! が出る」ところまで。**遊べるエミュ**（CPU 全命令・PPU 本格化・コントローラ入力・APU 音声）は第2部以降で育てる。
 - 解説記事は `../docs/book/ja/` にある（読む順は `../docs/book/ja/README.md`）。
+
+## 遊ぶ（第5部・MiniNes.Frontend）
+
+```bash
+dotnet run -c Release --project src/MiniNes.Frontend -- <ROMファイル.nes>
+```
+
+| キー | ボタン |
+|---|---|
+| X | A |
+| Z | B |
+| 右Shift | Select |
+| Enter | Start |
+| 矢印 | 十字キー |
+| Esc | 終了 |
+
+対応マッパー: NROM(0) / UxROM(2)。ROM は各自で用意する（市販 ROM は同梱していない）。

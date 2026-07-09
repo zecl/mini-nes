@@ -7,6 +7,7 @@ open System.IO
 open Silk.NET.Maths
 open Silk.NET.Windowing
 open Silk.NET.OpenGL
+open Silk.NET.Input
 open MiniNes.Machine
 
 [<EntryPoint>]
@@ -29,6 +30,9 @@ let main argv =
 
     // GL リソースはコンテキスト生成後（OnLoad）に初期化する。
     let mutable renderer = Unchecked.defaultof<GlRenderer>
+    // GL リソースと同じく、入力コンテキストもウィンドウ生成後（OnLoad）に初期化する。
+    let mutable input = Unchecked.defaultof<Silk.NET.Input.IInputContext>
+    let mutable keyboard = Unchecked.defaultof<Silk.NET.Input.IKeyboard>
     // 不変レコードの世界（Machine）と可変な外界（ウィンドウループ）の境界を、この 1 変数に閉じ込める。
     let mutable m = loadRom rom
 
@@ -37,10 +41,20 @@ let main argv =
     window.add_Load (
         Action(fun () ->
             let gl = GL.GetApi window
-            renderer <- new GlRenderer(gl))
+            renderer <- new GlRenderer(gl)
+            input <- window.CreateInput()
+            keyboard <- input.Keyboards.[0])
     )
 
-    window.add_Update (Action<float>(fun _ -> m <- runFrame m))
+    window.add_Update (
+        Action<float>(fun _ ->
+            // キーボード読み → パッド注入 → 1 フレーム実行（入力粒度はフレーム単位）
+            let buttons = Input.readButtons keyboard
+            m <- runFrame (setButtons m buttons)
+            // Esc で終了
+            if keyboard.IsKeyPressed Key.Escape then
+                window.Close())
+    )
 
     window.add_Render (Action<float>(fun _ -> renderer.Render(renderToRgba m)))
 
