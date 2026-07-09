@@ -7,6 +7,7 @@ module MiniNes.Bus
 open MiniNes.Cartridge
 open MiniNes.Mapper
 open MiniNes.Input
+open MiniNes.Apu
 
 // メモリ側の状態。型名は BusState（モジュール名 Bus と衝突しないように・模範解答と同じ流儀）。
 // PpuState が [<NoComparison; NoEquality>] のため、それを含む BusState も同様に明示する。
@@ -17,7 +18,8 @@ type BusState =
       Cart: Cartridge option // $8000-$FFFF の PRG
       Mapper: MapperState // $8000-$FFFF のバンク制御（不変・第4部で追加）
       Controller: ControllerState // $4016 の 1P コントローラ（不変・第5部で追加）
-      Ppu: Ppu.PpuState option } // $2000-$3FFF の PPU レジスタ
+      Ppu: Ppu.PpuState option // $2000-$3FFF の PPU レジスタ
+      Apu: ApuState } // $4000-$4017 の APU レジスタ（第6部で追加）
 
 let initial () =
     { Ram = Array.zeroCreate 0x800
@@ -25,7 +27,8 @@ let initial () =
       Cart = None
       Mapper = Nrom
       Controller = Controller.initial
-      Ppu = None }
+      Ppu = None
+      Apu = Apu.initial () }
 
 /// メモリ読み。★（値, 新しい BusState）を返す。
 /// $2002（PPUSTATUS）読みは PPU のアドレスラッチをリセットする【副作用】があるため、
@@ -50,6 +53,10 @@ let read (bus: BusState) (addr: uint16) : byte * BusState =
                 | None -> 0uy, bus
             | _ -> 0uy, bus
         | None, _ -> 0uy, bus
+    // $4015 読み: APU ステータス。フレーム IRQ クリアの副作用を (値, 新Bus) で見える化する（$2002/$4016 と同型・3 回目）。
+    elif addr = 0x4015us then
+        let apu', v = Apu.readStatus bus.Apu
+        v, { bus with Apu = apu' }
     // $4016: 1P コントローラのシリアル読み。ShiftIndex が進む＝副作用を (値, 新Bus) で見える化する（$2002 と同型）。
     elif addr = 0x4016us then
         let c', bit = Controller.read bus.Controller
@@ -89,6 +96,9 @@ let write (bus: BusState) (addr: uint16) (value: byte) : BusState =
     // $4016 書き: bit0 = ストローブ。High 中は読み出し位置を 0 に固定する。
     elif addr = 0x4016us then
         { bus with Controller = Controller.writeStrobe bus.Controller value }
+    // $4000-$4013/$4015/$4017 書き: APU レジスタ（$4014=OAM DMA・$4016=コントローラは上の分岐が先に取る）。
+    elif addr >= 0x4000us && addr <= 0x4017us then
+        { bus with Apu = Apu.writeRegister bus.Apu addr value }
     elif addr >= 0x6000us && addr < 0x8000us then
         bus.PrgRam.[int (addr - 0x6000us)] <- value
         bus

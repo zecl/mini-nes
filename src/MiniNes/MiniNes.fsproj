@@ -11,6 +11,13 @@
     <Compile Include="Mapper/MapperState.fs" />
     <Compile Include="Input/NesButton.fs" />
     <Compile Include="Input/Controller.fs" />
+    <Compile Include="Apu/LengthCounter.fs" />
+    <Compile Include="Apu/PulseChannel.fs" />
+    <Compile Include="Apu/FrameCounter.fs" />
+    <Compile Include="Apu/Mixer.fs" />
+    <Compile Include="Apu/AudioBuffer.fs" />
+    <Compile Include="Apu/ApuState.fs" />
+    <Compile Include="Apu/Apu.fs" />
     <Compile Include="Ppu/PpuState.fs" />
     <Compile Include="Ppu/Palette.fs" />
     <Compile Include="Ppu/PpuMemory.fs" />

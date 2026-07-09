@@ -29,6 +29,10 @@
     <Compile Include="InputTests.fs" />
     <Compile Include="Support/BlarggRunner.fs" />
     <Compile Include="BlarggPpuTests.fs" />
+    <Compile Include="ApuFrameCounterTests.fs" />
+    <Compile Include="ApuPulseTests.fs" />
+    <Compile Include="ApuBusTests.fs" />
+    <Compile Include="ApuWavTests.fs" />
   </ItemGroup>
 
   <ItemGroup>

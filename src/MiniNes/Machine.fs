@@ -8,6 +8,7 @@ open MiniNes.Mapper
 open MiniNes.Cpu
 open MiniNes.Ppu
 open MiniNes.Input
+open MiniNes.Apu
 
 // ★不変設計: Machine は「CPU レジスタ(CpuState)」と「メモリ側(BusState)」の組。
 //   どちらも不変レコード。実行するたびに新しい Machine を作って返す。
@@ -91,9 +92,11 @@ let private stepOnce (cpu: CpuState) (bus: Bus.BusState) : CpuState * Bus.BusSta
     let before = cpu.Cycles
     match Cpu.step { Cpu = cpu; Bus = bus } with
     | Ok ctx ->
-        let dots = int (ctx.Cpu.Cycles - before) * 3
-        let bus', nmi = tickPpu ctx.Bus dots
-        ctx.Cpu, bus', nmi
+        let cycles = int (ctx.Cpu.Cycles - before)
+        let bus', nmi = tickPpu ctx.Bus (cycles * 3)
+        // APU を消費 CPU サイクル分進める（PPU と同じ「命令の縫い目」・第6部）。
+        let bus'' = { bus' with Apu = Apu.tickCycles bus'.Apu cycles }
+        ctx.Cpu, bus'', nmi
     | Error e -> failwithf "CPU エラー: %A (PC=$%04X)" e cpu.PC
 
 /// arm NMI（NmiPending）を取り出してクリアする。戻り値 bool = 取り出せたか。
@@ -115,6 +118,11 @@ let private advanceInstruction (cpu: CpuState) (bus: Bus.BusState) : CpuState * 
     let cpu', bus', vblankNmi = stepOnce cpu bus0
     if vblankNmi || armToService then
         let ctx = Interrupt.serviceNmi { Cpu = cpu'; Bus = bus' }
+        ctx.Cpu, ctx.Bus
+    // APU の IRQ ライン（フレーム IRQ）がアサート中で CPU の I フラグが下りていれば配送する。
+    // レベル駆動＝$4015 読みでクリアされるまでアサート継続（NMI が同時なら NMI 優先）。
+    elif Apu.irqAsserted bus'.Apu && (cpu'.P &&& StatusFlags.I) = 0uy then
+        let ctx = Interrupt.serviceIrq { Cpu = cpu'; Bus = bus' }
         ctx.Cpu, ctx.Bus
     else
         cpu', bus'
@@ -144,6 +152,11 @@ let runFrame (m: Machine) : Machine =
 /// 毎フレーム頭に注入する（入力粒度はフレーム単位・遅延最大 1 フレーム）。
 let setButtons (m: Machine) (buttons: byte) : Machine =
     { m with Bus = { m.Bus with Controller = Controller.setButtons m.Bus.Controller buttons } }
+
+/// 未読の PCM サンプルを取り出す（フロントエンドの音声供給・WAV 書き出し用）。
+let drainAudio (m: Machine) : Machine * int16[] =
+    let apu', samples = Apu.drainPcm m.Bus.Apu
+    { m with Bus = { m.Bus with Apu = apu' } }, samples
 
 /// 現在の画面を 256x240 の RGBA で返す（駆動中に蓄積済みの FrameBuffer を変換するだけ）。
 let renderToRgba (m: Machine) : byte[] =

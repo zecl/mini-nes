@@ -24,3 +24,18 @@ module Interrupt =
         { ctx with
             Bus = bus''
             Cpu = { ctx.Cpu with PC = vector; P = StatusFlags.set ctx.Cpu.P StatusFlags.I; Cycles = ctx.Cpu.Cycles + 7UL } }
+
+    /// IRQ をサービスする（第6部で新設＝第2部で後回しにした IRQ 実配送の回収）。
+    /// serviceNmi と同型で、ベクタだけ $FFFE/$FFFF。I フラグの確認は呼び出し側（Machine）が行う。
+    let serviceIrq (ctx: CpuStepContext) : CpuStepContext =
+        let pc = ctx.Cpu.PC
+        let ctx = push ctx (byte (pc >>> 8)) // PCH
+        let ctx = push ctx (byte pc) // PCL
+        let pFlags = (ctx.Cpu.P &&& ~~~StatusFlags.B) ||| StatusFlags.U
+        let ctx = push ctx pFlags
+        let lo, bus' = Bus.read ctx.Bus 0xFFFEus
+        let hi, bus'' = Bus.read bus' 0xFFFFus
+        let vector = uint16 lo ||| (uint16 hi <<< 8)
+        { ctx with
+            Bus = bus''
+            Cpu = { ctx.Cpu with PC = vector; P = StatusFlags.set ctx.Cpu.P StatusFlags.I; Cycles = ctx.Cpu.Cycles + 7UL } }
