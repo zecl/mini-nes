@@ -35,6 +35,8 @@ let main argv =
     let mutable keyboard = Unchecked.defaultof<Silk.NET.Input.IKeyboard>
     // 不変レコードの世界（Machine）と可変な外界（ウィンドウループ）の境界を、この 1 変数に閉じ込める。
     let mutable m = loadRom rom
+    // 音声プレイヤー（OpenAL）。初期化失敗時は None＝無音で続行する（クラッシュしない）。
+    let mutable player: AudioPlayer option = None
 
     // Silk.NET のイベントは Action 系の非標準型のため、F# では add_* メソッドで購読する
     // （素のラムダは型推論が通らずビルドエラーになるため Action で明示ラップする）。
@@ -43,7 +45,11 @@ let main argv =
             let gl = GL.GetApi window
             renderer <- new GlRenderer(gl)
             input <- window.CreateInput()
-            keyboard <- input.Keyboards.[0])
+            keyboard <- input.Keyboards.[0]
+            // 音声プレイヤーを初期化（OpenAL 無し等で失敗したら無音で続行＝クラッシュしない）。
+            match AudioPlayer.tryCreate 44100 with
+            | Ok p -> player <- Some p
+            | Error msg -> eprintfn "音声初期化に失敗（無音で続行）: %s" msg)
     )
 
     window.add_Update (
@@ -51,10 +57,20 @@ let main argv =
             // キーボード読み → パッド注入 → 1 フレーム実行（入力粒度はフレーム単位）
             let buttons = Input.readButtons keyboard
             m <- runFrame (setButtons m buttons)
+            // 1 フレーム分の PCM（≈734 サンプル）をスピーカーへ流す（player が無い環境では捨てる）。
+            let m', samples = drainAudio m
+            m <- m'
+            match player with
+            | Some p -> p.Feed samples
+            | None -> ()
             // Esc で終了
             if keyboard.IsKeyPressed Key.Escape then
                 window.Close())
     )
+
+    // ウィンドウを閉じるとき音声プレイヤーを破棄する。
+    // ★Dispose は明示的インターフェース実装ゆえ p.Dispose() は不可＝IDisposable へキャストして呼ぶ。
+    window.add_Closing (Action(fun () -> player |> Option.iter (fun p -> (p :> System.IDisposable).Dispose())))
 
     window.add_Render (Action<float>(fun _ -> renderer.Render(renderToRgba m)))
 
