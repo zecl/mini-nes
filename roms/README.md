@@ -69,6 +69,23 @@ tutorial は写経体験を優先し同梱する（意図的な分岐）。tutor
 範囲外（ドット単位 hit タイミング等で範囲 A では通せない）は**同梱しない**（gap 一覧は上記 acceptance ノート参照）:
 sprite_hit `07.screen_bottom` / `09.timing_basics` / `10.timing_order` ほか。
 
+## blargg APU テスト（第6部 APU 検証用・`apu/` 配下・出典明記で同梱）
+
+`apu/*.nes` は第6部（ch6-3）の受け入れゲート＝blargg の apu_test（$6000 テキストプロトコル）を
+MiniNes で実際にパスさせる curated サブセット。実測で確認したとおり **8 本すべて PASS**（MiniNes は APU を命令の縫い目でまとめて進めるが、内部で
+1 サイクルずつ tick するため APU サイクル精度を保ち、jitter / len_timing / irq_flag_timing も通る）
+＝gap ゼロで 8 本すべて同梱する。
+
+- 作者: Shay Green（blargg）
+- 出典: [christopherpow/nes-test-roms](https://github.com/christopherpow/nes-test-roms)
+  （`apu_test/rom_singles/` ・ blargg_apu_2005.07.30）
+- テスト用途で広く再配布されている定番 ROM。読者が段階タグ（ch6-3）を checkout してそのまま
+  `dotnet test` を緑にできるよう、出典明記のうえ fixture として同梱する。
+
+同梱 8 本（全て NROM / mapper 0）:
+- `1-len_ctr` / `2-len_table` / `3-irq_flag` / `4-jitter` / `5-len_timing` /
+  `6-irq_flag_timing` / `7-dmc_basics` / `8-dmc_rates`
+
 ## UxROM バンク切替デモ ROM（第4部・自作・同梱可）
 
 `uxrom-demo.nes` は UxROM（mapper 2）のバンク切替を 1 画面で証明する自作 ROM。

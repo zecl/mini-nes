@@ -34,6 +34,8 @@
     <Compile Include="ApuBusTests.fs" />
     <Compile Include="ApuWavTests.fs" />
     <Compile Include="ApuTriangleNoiseTests.fs" />
+    <Compile Include="ApuDmcTests.fs" />
+    <Compile Include="BlarggApuTests.fs" />
   </ItemGroup>
 
   <ItemGroup>
@@ -51,6 +53,10 @@
   <ItemGroup>
     <None Include="..\..\roms\ppu\*.nes">
       <Link>roms/ppu/%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\..\roms\apu\*.nes">
+      <Link>roms/apu/%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>

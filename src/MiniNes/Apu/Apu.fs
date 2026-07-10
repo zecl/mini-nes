@@ -17,6 +17,7 @@ module Apu =
           Pulse2 = PulseChannel.initial false
           Triangle = TriangleChannel.initial
           Noise = NoiseChannel.initial
+          Dmc = DmcChannel.initial
           EvenCycle = false
           FrameIrq = false
           SampleAcc = 0L
@@ -40,7 +41,7 @@ module Apu =
             Triangle = TriangleChannel.clockLength state.Triangle
             Noise = NoiseChannel.clockLength state.Noise }
 
-    /// $4000-$400F/$4015/$4017 のレジスタ書き込み（$4010-$4013 の DMC は ch6-3 で追加）。
+    /// $4000-$4017 のレジスタ書き込み。
     let writeRegister (state: ApuState) (addr: uint16) (value: byte) : ApuState =
         match addr with
         | a when a >= 0x4000us && a <= 0x4003us ->
@@ -55,13 +56,20 @@ module Apu =
         | a when a >= 0x400Cus && a <= 0x400Fus ->
             { state with
                 Noise = NoiseChannel.write state.Noise (int (a - 0x400Cus)) value }
+        | a when a >= 0x4010us && a <= 0x4013us ->
+            { state with
+                Dmc = DmcChannel.write state.Dmc (int (a - 0x4010us)) value }
         | 0x4015us ->
-            // チャンネル enable（bit0=Pulse1 / bit1=Pulse2 / bit2=Triangle / bit3=Noise。DMC は ch6-3）。
+            // チャンネル enable（bit0=Pulse1 / bit1=Pulse2 / bit2=Triangle / bit3=Noise / bit4=DMC）。
+            // $4015 書き込みは DMC IRQ をクリアする。
             { state with
                 Pulse1 = PulseChannel.setEnabled state.Pulse1 (value &&& 0x01uy <> 0uy)
                 Pulse2 = PulseChannel.setEnabled state.Pulse2 (value &&& 0x02uy <> 0uy)
                 Triangle = TriangleChannel.setEnabled state.Triangle (value &&& 0x04uy <> 0uy)
-                Noise = NoiseChannel.setEnabled state.Noise (value &&& 0x08uy <> 0uy) }
+                Noise = NoiseChannel.setEnabled state.Noise (value &&& 0x08uy <> 0uy)
+                Dmc =
+                    { DmcChannel.setEnabled state.Dmc (value &&& 0x10uy <> 0uy) with
+                        Irq = false } }
         | 0x4017us ->
             // フレームカウンタ制御。bit6=1（IRQ 抑制）ならフレーム IRQ も即クリア。
             // bit7=1（5 ステップ）書き込みは即 quarter+half クロック。
@@ -78,13 +86,13 @@ module Apu =
             else
                 state'
         | _ ->
-            // $4010-$4013（DMC）は ch6-3 で実装。それ以外（未使用）は無視。
+            // 上記以外（未使用アドレス）は無視。
             state
 
     /// $4015 ステータス読み取り。
     /// bit0=Pulse1 長さ>0, bit1=Pulse2 長さ>0, bit2=Triangle 長さ>0, bit3=Noise 長さ>0,
-    /// bit6=フレーム IRQ（DMC の bit4/bit7 は ch6-3）。
-    /// 読み取り副作用: フレーム IRQ フラグをクリア。
+    /// bit4=DMC 残バイト>0, bit6=フレーム IRQ, bit7=DMC IRQ。
+    /// 読み取り副作用: フレーム IRQ フラグをクリア（DMC IRQ は維持）。
     let readStatus (state: ApuState) : ApuState * byte =
         let mutable status = 0uy
 
@@ -100,13 +108,19 @@ module Apu =
         if state.Noise.LengthCounter > 0 then
             status <- status ||| 0x08uy
 
+        if state.Dmc.BytesRemaining > 0 then
+            status <- status ||| 0x10uy
+
         if state.FrameIrq then
             status <- status ||| 0x40uy
 
+        if state.Dmc.Irq then
+            status <- status ||| 0x80uy
+
         { state with FrameIrq = false }, status
 
-    /// フレーム IRQ がアサートされているか（DMC IRQ の OR は ch6-3 で追加）。
-    let irqAsserted (state: ApuState) : bool = state.FrameIrq
+    /// フレーム / DMC IRQ がアサートされているか。Machine が CPU IRQ ラインに OR する。
+    let irqAsserted (state: ApuState) : bool = state.FrameIrq || state.Dmc.Irq
 
     // --- サンプル生成 ---
 
@@ -116,7 +130,7 @@ module Apu =
     [<Literal>]
     let private OutHz = 44_100L // 出力サンプリングレート
 
-    /// 現在のチャンネル出力を非線形ミキサーで合成し int16 PCM に変換する（DMC は ch6-3 では 0 固定）。
+    /// 現在のチャンネル出力を非線形ミキサーで合成し int16 PCM に変換する。
     let private currentSample (state: ApuState) : int16 =
         let m =
             Mixer.mix
@@ -124,7 +138,7 @@ module Apu =
                 (PulseChannel.output state.Pulse2)
                 (TriangleChannel.output state.Triangle)
                 (NoiseChannel.output state.Noise)
-                0
+                (DmcChannel.output state.Dmc)
 
         let clamped =
             if m < 0.0 then 0.0
@@ -186,8 +200,9 @@ module Apu =
             else
                 state.Noise
 
-        // Triangle タイマは CPU レート（毎サイクル）
+        // Triangle / DMC タイマは CPU レート（毎サイクル）
         let triangle = TriangleChannel.clockTimer state.Triangle
+        let dmc = DmcChannel.clockTimer state.Dmc
 
         let withTimers =
             { state with
@@ -197,7 +212,8 @@ module Apu =
                 Pulse1 = p1
                 Pulse2 = p2
                 Triangle = triangle
-                Noise = noise }
+                Noise = noise
+                Dmc = dmc }
 
         let withQuarter = if ev.Quarter then clockQuarter withTimers else withTimers
         let withHalf = if ev.Half then clockHalf withQuarter else withQuarter
@@ -212,3 +228,16 @@ module Apu =
             s <- tickCpuCycle s
 
         s
+
+    // --- DMC メモリリーダ（Bus が CPU メモリからバイトを供給する） ---
+
+    /// DMC がサンプルバイトを要求しているか。
+    let dmcNeedsByte (state: ApuState) : bool = DmcChannel.needsByte state.Dmc
+
+    /// DMC が次に読むべき CPU アドレス。
+    let dmcAddress (state: ApuState) : uint16 = DmcChannel.currentAddress state.Dmc
+
+    /// Bus が読んだバイトを DMC に供給する。
+    let dmcProvideByte (state: ApuState) (b: byte) : ApuState =
+        { state with
+            Dmc = DmcChannel.provideByte state.Dmc b }

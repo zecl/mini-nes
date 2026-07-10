@@ -3,8 +3,7 @@ namespace MiniNes.Apu
 /// APU（CPU 内蔵音源）の状態。CpuState / PpuState と同じく不変 record で表し、
 /// 操作は module Apu の関数が次状態を返す。
 ///
-/// ch6-2 段階ではフレームカウンタと Pulse×2・Triangle・Noise・PCM 生成を保持する。
-/// DMC は ch6-3 で追加する。
+/// ch6-3 段階でフル 5 チャンネル（Pulse×2・Triangle・Noise・DMC）＋フレームカウンタ＋PCM 生成を保持する。
 [<NoComparison; NoEquality>]
 type ApuState =
     { // フレームシーケンサ（$4017 制御）
@@ -16,6 +15,8 @@ type ApuState =
       Triangle: TriangleChannel.State
       // Noise（疑似乱数ノイズ）。15bit LFSR + エンベロープ + 長さカウンタ。
       Noise: NoiseChannel.State
+      // DMC（デルタ変調）。ROM サンプルを 1bit ずつ再生。DMA スティール・IRQ を持つ。
+      Dmc: DmcChannel.State
       // APU サイクル（2 CPU サイクル）位相。Pulse タイマは APU サイクルごとに刻む。
       EvenCycle: bool
       // フレーム IRQ フラグ。4 ステップモードかつ $4017 bit6=0 のとき step4 で立ち、

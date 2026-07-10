@@ -96,7 +96,17 @@ let private stepOnce (cpu: CpuState) (bus: Bus.BusState) : CpuState * Bus.BusSta
         let bus', nmi = tickPpu ctx.Bus (cycles * 3)
         // APU を消費 CPU サイクル分進める（PPU と同じ「命令の縫い目」・第6部）。
         let bus'' = { bus' with Apu = Apu.tickCycles bus'.Apu cycles }
-        ctx.Cpu, bus'', nmi
+        // DMC がサンプルバイトを要求していれば Bus から読んで供給する。
+        // ★実機の 4 サイクル CPU 停止（DMA スチール）は省略＝honest gap（音の精度には十分）。
+        let bus3 =
+            if Apu.dmcNeedsByte bus''.Apu then
+                let addr = Apu.dmcAddress bus''.Apu
+                let b, busR = Bus.read bus'' addr
+                { busR with Apu = Apu.dmcProvideByte busR.Apu b }
+            else
+                bus''
+
+        ctx.Cpu, bus3, nmi
     | Error e -> failwithf "CPU エラー: %A (PC=$%04X)" e cpu.PC
 
 /// arm NMI（NmiPending）を取り出してクリアする。戻り値 bool = 取り出せたか。
