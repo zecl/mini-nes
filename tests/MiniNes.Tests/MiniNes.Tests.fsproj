@@ -33,6 +33,7 @@
     <Compile Include="ApuPulseTests.fs" />
     <Compile Include="ApuBusTests.fs" />
     <Compile Include="ApuWavTests.fs" />
+    <Compile Include="ApuTriangleNoiseTests.fs" />
   </ItemGroup>
 
   <ItemGroup>

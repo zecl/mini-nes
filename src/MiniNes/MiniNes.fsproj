@@ -13,6 +13,8 @@
     <Compile Include="Input/Controller.fs" />
     <Compile Include="Apu/LengthCounter.fs" />
     <Compile Include="Apu/PulseChannel.fs" />
+    <Compile Include="Apu/TriangleChannel.fs" />
+    <Compile Include="Apu/NoiseChannel.fs" />
     <Compile Include="Apu/FrameCounter.fs" />
     <Compile Include="Apu/Mixer.fs" />
     <Compile Include="Apu/AudioBuffer.fs" />

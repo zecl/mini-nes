@@ -10,12 +10,21 @@ let outPath =
     | [| _; p |] -> p
     | _ -> "pulse-a440.wav"
 
-// Pulse1 を 440Hz（ラの音）・音量 15 で 2 秒鳴らす
+// Pulse1（440Hz ラ）＋ Triangle（220Hz ＝ 1 オクターブ下のラ）＋ Noise（パーカッション）で 2 秒鳴らす
 let mutable apu = Apu.initial ()
-apu <- Apu.writeRegister apu 0x4015us 0x01uy // Pulse1 enable
+apu <- Apu.writeRegister apu 0x4015us 0x0Duy // Pulse1+Triangle+Noise enable（bit0|bit2|bit3）
+// Pulse1: 440Hz（ラの音）・音量 15
 apu <- Apu.writeRegister apu 0x4000us 0xBFuy // duty=50%・halt・constant vol=15
 apu <- Apu.writeRegister apu 0x4002us 0xFDuy // timer low（253 → 1789773/(16×254) ≈ 440.4Hz）
 apu <- Apu.writeRegister apu 0x4003us 0x00uy // timer high=0＋length ロード
+// Triangle: 1 オクターブ下のラ（220Hz）。t = 1789773/(32×220)−1 ≈ 253
+apu <- Apu.writeRegister apu 0x4008us 0xFFuy // halt・線形カウンタ 127
+apu <- Apu.writeRegister apu 0x400Aus 0xFDuy // timer low（253）
+apu <- Apu.writeRegister apu 0x400Bus 0x00uy // timer high＋length ロード
+// Noise: パーカッション風（短周期・音量 8）
+apu <- Apu.writeRegister apu 0x400Cus 0x38uy // halt・constant vol=8
+apu <- Apu.writeRegister apu 0x400Eus 0x04uy // 周期 index 4
+apu <- Apu.writeRegister apu 0x400Fus 0x08uy // length ロード
 
 let samples = ResizeArray<int16>()
 
