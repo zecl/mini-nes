@@ -36,6 +36,7 @@
     <Compile Include="ApuTriangleNoiseTests.fs" />
     <Compile Include="ApuDmcTests.fs" />
     <Compile Include="BlarggApuTests.fs" />
+    <Compile Include="SaveStateTests.fs" />
   </ItemGroup>
 
   <ItemGroup>

@@ -13,7 +13,7 @@ open MiniNes.Machine
 [<EntryPoint>]
 let main argv =
     if argv.Length < 1 then
-        eprintfn "使い方: MiniNes.Frontend <ROMファイル.nes>"
+        eprintfn "使い方: dotnet run -c Release --project src/MiniNes.Frontend -- <ROMファイル.nes>"
         1
     else
 
