@@ -5,6 +5,13 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 
+  <!-- Thoth.Json: Fable ビルド時の save-state 直列化（SaveState.fs の #if FABLE_COMPILER 側）。
+       native は System.Text.Json のみを使い Thoth を open しない＝セーブ出力はバイト不変。
+       条件付き参照は Fable project-crack が FABLE_COMPILER を MSBuild 定数へ注入しないため不成立ゆえ無条件。 -->
+  <ItemGroup>
+    <PackageReference Include="Thoth.Json" Version="10.5.1" />
+  </ItemGroup>
+
   <ItemGroup>
     <Compile Include="Cartridge.fs" />
     <Compile Include="Mapper/Mapper2.fs" />

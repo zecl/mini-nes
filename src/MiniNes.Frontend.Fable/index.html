@@ -60,11 +60,14 @@
     <div class="actions">
       <input type="file" id="rom" accept=".nes" />
       <label for="rom" class="btn">ROM を開く (.nes)</label>
+      <button type="button" id="save" class="btn">セーブ</button>
+      <button type="button" id="load" class="btn">ロード</button>
     </div>
     <div id="status"></div>
     <div class="keys">
       <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> 十字
       · <kbd>X</kbd> A · <kbd>Z</kbd> B · <kbd>Enter</kbd> Start · <kbd>右Shift</kbd> Select<br />
+      <kbd>Shift</kbd>+<kbd>S</kbd> セーブ · <kbd>Shift</kbd>+<kbd>L</kbd> ロード（localStorage・1 枠）<br />
       音はクリックまたはキー操作のあと鳴り始めます
     </div>
     <script type="module" src="./build/App.js"></script>

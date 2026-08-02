@@ -18,6 +18,7 @@ open Browser.Dom
 open Browser.Types
 open Fable.Core
 open Fable.Core.JsInterop
+open MiniNes
 open MiniNes.Machine
 open MiniNes.Input
 open MiniNes.Frontend.Fable.Interop
@@ -33,6 +34,9 @@ let private imgU32 = u32View img
 
 // ロード済み機械（None の間は黒画面）
 let mutable private machine: Machine option = None
+
+// 現在の ROM 名（localStorage キー用・拡張子除去後）
+let mutable private currentRomName = "hello"
 
 // 押下中キー
 let private down = HashSet<string>()
@@ -63,9 +67,64 @@ let private status (msg: string) : unit =
     | null -> ()
     | el -> el.textContent <- msg
 
+let private stripExt (name: string) : string =
+    let i = name.LastIndexOf '.'
+    if i > 0 then name.Substring(0, i) else name
+
+// ===== save-state（localStorage・1 枠固定）=====
+// お手本の簡約: 複数スロットは持たない。F5 はブラウザ再読込なので使わない。
+// 操作: Shift+S=セーブ / Shift+L=ロード（Silk の F5/F9 に相当）
+
+let private storageKey () =
+    sprintf "minines:savestate:%s" currentRomName
+
+/// byte[] → base64（大きい配列はチャンク btoa）
+let private bytesToBase64 (bytes: byte[]) : string =
+    emitJsExpr
+        bytes
+        "(() => { let s = ''; const CH = 0x8000; for (let i = 0; i < $0.length; i += CH) { s += String.fromCharCode.apply(null, $0.subarray(i, i + CH)); } return btoa(s); })()"
+
+let private base64ToBytes (b64: string) : byte[] =
+    emitJsExpr b64 "Uint8Array.from(atob($0), c => c.charCodeAt(0))"
+
+let private saveState () : unit =
+    match machine with
+    | None -> status "セーブ失敗: ROM がありません"
+    | Some m ->
+        match SaveState.toDto m with
+        | Error e -> status (sprintf "セーブ失敗: %s" e)
+        | Ok dto ->
+            try
+                let dto' = { dto with RomName = currentRomName }
+                let b64 = bytesToBase64 (SaveState.serialize dto')
+                (emitJsExpr (storageKey (), b64) "localStorage.setItem($0, $1)": unit)
+                status (sprintf "セーブしました（%s）" currentRomName)
+            with ex ->
+                status (sprintf "セーブ失敗: %s" ex.Message)
+
+let private loadState () : unit =
+    match machine with
+    | None -> status "ロード失敗: ROM がありません"
+    | Some m ->
+        match (emitJsExpr (storageKey ()) "localStorage.getItem($0)": string) with
+        | null -> status "セーブデータがありません"
+        | b64 ->
+            try
+                match SaveState.deserialize (base64ToBytes b64) with
+                | Error e -> status (sprintf "ロード失敗: %s" e)
+                | Ok dto ->
+                    match SaveState.applyDto m dto with
+                    | Error e -> status (sprintf "ロード失敗: %s" e)
+                    | Ok m' ->
+                        machine <- Some m'
+                        status (sprintf "ロードしました（%s）" currentRomName)
+            with ex ->
+                status (sprintf "ロード失敗: %s" ex.Message)
+
 let private loadRomBytes (bytes: byte[]) (label: string) : unit =
     try
         machine <- Some(loadRom bytes)
+        currentRomName <- stripExt label
         status (sprintf "ROM loaded: %s" label)
         NesAudio.resume ()
     with ex ->
@@ -136,11 +195,20 @@ window.addEventListener (
     "keydown",
     fun (ev: Event) ->
         let ke = ev :?> KeyboardEvent
-        down.Add ke.code |> ignore
         NesAudio.resume ()
 
-        if ke.code.StartsWith "Arrow" then
+        // Shift+S / Shift+L = クイックセーブ/ロード（F5 はブラウザ再読込なので使わない）
+        if ke.shiftKey && ke.code = "KeyS" then
             ke.preventDefault ()
+            saveState ()
+        elif ke.shiftKey && ke.code = "KeyL" then
+            ke.preventDefault ()
+            loadState ()
+        else
+            down.Add ke.code |> ignore
+
+            if ke.code.StartsWith "Arrow" then
+                ke.preventDefault ()
 )
 
 window.addEventListener (
@@ -187,6 +255,15 @@ window.addEventListener (
 
 // クリックでも autoplay 解除
 window.addEventListener ("pointerdown", fun (_: Event) -> NesAudio.resume ())
+
+// Save / Load ボタン
+let private bindBtn (id: string) (action: unit -> unit) =
+    match document.getElementById id with
+    | null -> ()
+    | el -> el.addEventListener ("click", fun (_: Event) -> action ())
+
+bindBtn "save" saveState
+bindBtn "load" loadState
 
 emitJsStatement (System.Action<float>(fun t -> onFrame t)) "window.__mininesOnFrame = $0;"
 

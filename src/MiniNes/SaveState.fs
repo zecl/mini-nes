@@ -1,26 +1,34 @@
-#if !FABLE_COMPILER
 namespace MiniNes
 
-open System
-open System.IO
-open System.Security.Cryptography
-open System.Text.Json
+// ★save-state は純粋部（DTO 変換・toDto/applyDto）と不純部（直列化・ハッシュ・File I/O）に分ける。
+// 純粋部は両対応（Fable でもコンパイル）＝ブラウザでも save/load が動く。不純部だけ #if で分岐:
+//   - romHash: native=SHA256 / Fable=FNV-1a（JS に SHA256 が無い。別 ROM 誤適用検出用ゆえ非暗号で十分）
+//   - serialize/deserialize: native=System.Text.Json / Fable=Thoth.Json.Auto
+//   - File I/O（slot ファイル名）: native 限定（ブラウザは localStorage を Frontend.Fable 側で使う）
+// 模範解答: src/FsNes.Core/Emulator/SaveState.fs（思想の移植・バイト互換はしない）。
 open MiniNes.Cartridge
 open MiniNes.Mapper
 open MiniNes.Apu
 open MiniNes.Machine
 open MiniNes.SaveStateDto
 
+#if !FABLE_COMPILER
+open System
+open System.IO
+open System.Security.Cryptography
+open System.Text.Json
+#else
+open Thoth.Json
+#endif
+
 /// MiniNes のどこでもセーブ。
 /// ★純粋: toDto / applyDto（File I/O なし）。不純: serialize / deserialize は byte[] のみ。
-/// スロット path の結合は Frontend（お手本 Silk の saveSlot/loadSlot）。
-/// 模範解答: src/FsNes.Core/Emulator/SaveState.fs（思想の移植・バイト互換はしない）。
+/// スロット path / localStorage キーの結合は Frontend。
 module SaveState =
-
-    let private jsonOptions = JsonSerializerOptions(WriteIndented = false)
 
     // ===== ROM 識別 =====
 
+#if !FABLE_COMPILER
     /// 静的 ROM 識別用ハッシュ（16 進小文字）。
     /// ★CHR-RAM 本体はセーブで変わるのでハッシュ材料に入れない。
     /// 材料: Prg ∥ Mapper(1B) ∥ ChrIsRam(1B) ∥（CHR-ROM 時のみ Chr）
@@ -35,9 +43,25 @@ module SaveState =
             ms.Write(cart.Chr, 0, cart.Chr.Length)
 
         ms.Position <- 0L
-        sha.ComputeHash ms
-        |> Array.map (fun b -> b.ToString("x2"))
-        |> String.concat ""
+        sha.ComputeHash ms |> Array.map (fun b -> b.ToString("x2")) |> String.concat ""
+#else
+    /// Fable(JS) には SHA256 が無い。別 ROM 誤適用の検出用ゆえ FNV-1a で十分
+    /// （同一ブラウザ内で save/load が一致すれば良い・native とは互換不要）。
+    let romHash (cart: Cartridge) : string =
+        let mutable h = 2166136261u
+
+        for b in cart.Prg do
+            h <- (h ^^^ uint32 b) * 16777619u
+
+        h <- (h ^^^ uint32 (cart.Mapper &&& 0xFF)) * 16777619u
+        h <- (h ^^^ (if cart.ChrIsRam then 1u else 0u)) * 16777619u
+
+        if not cart.ChrIsRam then
+            for b in cart.Chr do
+                h <- (h ^^^ uint32 b) * 16777619u
+
+        sprintf "fnv-%08x" h
+#endif
 
     // ===== Mirror / Mapper =====
 
@@ -46,14 +70,11 @@ module SaveState =
         | Horizontal -> 0
         | Vertical -> 1
 
-    let intToMirror (i: int) : NametableMirror =
-        if i = 1 then Vertical else Horizontal
+    let intToMirror (i: int) : NametableMirror = if i = 1 then Vertical else Horizontal
 
     let private mapperToDto (m: MapperState) : MapperDto =
         match m with
-        | Nrom ->
-            { Kind = KindNrom
-              UxromPrgBank = 0 }
+        | Nrom -> { Kind = KindNrom; UxromPrgBank = 0 }
         | Uxrom s ->
             { Kind = KindUxrom
               UxromPrgBank = s.PrgBank }
@@ -64,7 +85,7 @@ module SaveState =
         | k when k = KindUxrom -> Ok(Uxrom { PrgBank = d.UxromPrgBank })
         | k -> Error(sprintf "未対応の Mapper Kind: %d" k)
 
-    // ===== toDto / applyDto =====
+    // ===== toDto / applyDto（純粋・両対応） =====
 
     /// machine の動的状態を DTO へ（FrameBuffer・PCM 除外）。
     let toDto (machine: Machine) : Result<SaveState, string> =
@@ -130,7 +151,6 @@ module SaveState =
                     match mapperFromDto s.Mapper with
                     | Error e -> Error e
                     | Ok mapper ->
-                        // in-place 配列（共有参照を壊さないよう既存バッファへ blit）
                         Array.blit s.Ram 0 machine.Bus.Ram 0 (min s.Ram.Length machine.Bus.Ram.Length)
                         Array.blit s.PrgRam 0 machine.Bus.PrgRam 0 (min s.PrgRam.Length machine.Bus.PrgRam.Length)
 
@@ -157,7 +177,6 @@ module SaveState =
                                 Cycle = s.Ppu.Cycle
                                 FrameCount = s.Ppu.FrameCount
                                 NmiPending = s.Ppu.NmiPending
-                                // Oam/Vram/Palette/BgLine/FrameBuffer は既存配列参照を維持
                                 FrameBuffer = ppu.FrameBuffer }
 
                         let apu' =
@@ -170,12 +189,13 @@ module SaveState =
                               EvenCycle = s.Apu.EvenCycle
                               FrameIrq = s.Apu.FrameIrq
                               SampleAcc = s.Apu.SampleAcc
-                              // PCM は捨てて再充填（Silk load 後の ClearAndPause と同思想）
                               PcmBuffer = machine.Bus.Apu.PcmBuffer
                               PcmWrite = 0
                               PcmCount = 0 }
 
-                        let cart' = { cart with Mirror = intToMirror s.MirrorInt }
+                        let cart' =
+                            { cart with
+                                Mirror = intToMirror s.MirrorInt }
 
                         let bus' =
                             { machine.Bus with
@@ -188,6 +208,9 @@ module SaveState =
                         Ok { Cpu = s.Cpu; Bus = bus' }
 
     // ===== 直列化 =====
+
+#if !FABLE_COMPILER
+    let private jsonOptions = JsonSerializerOptions(WriteIndented = false)
 
     let serialize (s: SaveState) : byte[] =
         JsonSerializer.SerializeToUtf8Bytes(s, jsonOptions)
@@ -205,8 +228,18 @@ module SaveState =
         let baseName = Path.GetFileNameWithoutExtension romName
         sprintf "%s.slot%d.savestate.json" baseName slot
 #else
-namespace MiniNes
-// Fable ビルドでは STJ/SHA256 セーブを載せない（ブラウザ savestate は第8部範囲外）
-module SaveState =
-    let notAvailableOnFable = true
+    // Fable: Thoth.Json.Auto。uint64/int64 は Extra.withUInt64/withInt64。
+    // ★native STJ とは JSON 形状が違い得るが、ブラウザ内で save/load が一致すれば十分。
+    let private extra = Extra.empty |> Extra.withInt64 |> Extra.withUInt64
+
+    let serialize (s: SaveState) : byte[] =
+        Encode.Auto.toString (s, extra = extra) |> System.Text.Encoding.UTF8.GetBytes
+
+    let deserialize (bytes: byte[]) : Result<SaveState, string> =
+        let json = System.Text.Encoding.UTF8.GetString bytes
+
+        match Decode.Auto.fromString<SaveState> (json, extra = extra) with
+        | Ok s when s.FormatVersion = FormatVersion -> Ok s
+        | Ok s -> Error(sprintf "セーブフォーマット版が不一致: %d（期待 %d）" s.FormatVersion FormatVersion)
+        | Error e -> Error(sprintf "セーブデータの読み込みに失敗: %s" e)
 #endif
