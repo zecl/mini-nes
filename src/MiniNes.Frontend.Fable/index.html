@@ -5,8 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>MiniNes — browser (Fable)</title>
     <style>
-      body {
+      html, body {
         margin: 0;
+      }
+      body {
         min-height: 100vh;
         background: #0b0b0e;
         color: #e8e8ec;
@@ -15,6 +17,7 @@
         flex-direction: column;
         align-items: center;
         padding: 24px 16px;
+        box-sizing: border-box;
       }
       h1 { margin: 0 0 8px; font-size: 1.6rem; letter-spacing: 0.08em; }
       .tag { color: #9aa0a6; font-size: 0.85rem; margin-bottom: 16px; }
@@ -42,6 +45,15 @@
       .btn:hover { border-color: #e60012; }
       #status { color: #9aa0a6; font-size: 0.85rem; min-height: 1.2em; }
       .keys { color: #9aa0a6; font-size: 0.8rem; margin-top: 12px; line-height: 1.6; text-align: center; }
+      .roms {
+        color: #9aa0a6;
+        font-size: 0.78rem;
+        margin-top: 10px;
+        line-height: 1.55;
+        text-align: center;
+        max-width: 36rem;
+      }
+      .roms strong { color: #c8ccd0; font-weight: 600; }
       kbd {
         display: inline-block;
         padding: 2px 6px;
@@ -51,7 +63,64 @@
         font-family: monospace;
         font-size: 0.75rem;
       }
+      /* サイトのホームの iframe 埋め込み用（?embed=1 または iframe 内） */
+      html.embed,
+      html.embed body {
+        height: 100%;
+        min-height: 0;
+        overflow: hidden;
+      }
+      html.embed body {
+        padding: 10px 12px;
+        justify-content: center;
+      }
+      html.embed h1 {
+        font-size: 1.15rem;
+        margin-bottom: 2px;
+      }
+      html.embed .tag {
+        font-size: 0.72rem;
+        margin-bottom: 8px;
+      }
+      html.embed canvas {
+        width: min(480px, calc(100vw - 24px));
+        max-width: 100%;
+      }
+      html.embed .actions {
+        margin: 10px 0 6px;
+      }
+      html.embed .btn {
+        padding: 6px 12px;
+        font-size: 0.9rem;
+      }
+      html.embed .keys {
+        font-size: 0.7rem;
+        margin-top: 6px;
+        line-height: 1.45;
+      }
+      html.embed .roms {
+        font-size: 0.68rem;
+        margin-top: 6px;
+        line-height: 1.4;
+        max-width: 34rem;
+      }
+      html.embed #status {
+        font-size: 0.75rem;
+        min-height: 1em;
+      }
     </style>
+    <script>
+      (function () {
+        try {
+          var q = new URLSearchParams(location.search);
+          if (q.has('embed') || window.self !== window.top) {
+            document.documentElement.classList.add('embed');
+          }
+        } catch (_) {
+          /* cross-origin top 参照は稀に失敗 → embed 扱いにしない */
+        }
+      })();
+    </script>
   </head>
   <body>
     <h1>MiniNes</h1>
@@ -69,6 +138,12 @@
       · <kbd>X</kbd> A · <kbd>Z</kbd> B · <kbd>Enter</kbd> Start · <kbd>右Shift</kbd> Select<br />
       <kbd>Shift</kbd>+<kbd>S</kbd> セーブ · <kbd>Shift</kbd>+<kbd>L</kbd> ロード（localStorage・1 枠）<br />
       音はクリックまたはキー操作のあと鳴り始めます
+    </div>
+    <div class="roms">
+      対応マッパーは <strong>0（NROM）</strong> と <strong>2（UxROM）</strong> のみ。<br />
+      例: Mapper&nbsp;0 — スーパーマリオブラザーズ / ドンキーコング<br />
+      例: Mapper&nbsp;2 — ロックマン / 悪魔城ドラキュラ / 魂斗羅<br />
+      （iNES ヘッダのマッパー番号が 0 または 2 か確認。市販 ROM は同梱しません）
     </div>
     <script type="module" src="./build/App.js"></script>
   </body>
