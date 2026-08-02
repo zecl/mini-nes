@@ -11,8 +11,9 @@ module Cpu =
         | None -> Error(InvalidOpcode opcode)
         | Some entry ->
             let cpu = ctx.Cpu
-            let operandPc = cpu.PC + 1us
-            let nextPc = operandPc + uint16 (Instruction.operandSize entry.Mode)
+            // Fable JS: PC 加算を 16bit に閉じる（.NET では冗長＝no-op）
+            let operandPc = (cpu.PC + 1us) &&& 0xFFFFus
+            let nextPc = (operandPc + uint16 (Instruction.operandSize entry.Mode)) &&& 0xFFFFus
 
             match Addressing.resolve ctx operandPc entry.Mode with
             | Error e -> Error e

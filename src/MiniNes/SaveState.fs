@@ -1,3 +1,4 @@
+#if !FABLE_COMPILER
 namespace MiniNes
 
 open System
@@ -203,3 +204,9 @@ module SaveState =
     let slotFileName (romName: string) (slot: int) : string =
         let baseName = Path.GetFileNameWithoutExtension romName
         sprintf "%s.slot%d.savestate.json" baseName slot
+#else
+namespace MiniNes
+// Fable ビルドでは STJ/SHA256 セーブを載せない（ブラウザ savestate は第8部範囲外）
+module SaveState =
+    let notAvailableOnFable = true
+#endif

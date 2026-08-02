@@ -37,9 +37,10 @@ module PpuTiming =
             let nmi = state.Ctrl &&& PpuState.NmiEnable <> 0uy
             struct ({ state with Cycle = 0; Scanline = sl; Status = state.Status ||| PpuState.VBlankFlag }, nmi)
         | n when n = PreRenderLine ->
+            // Fable JS: ~~~ を 0xFF で閉じる
             struct ({ state with
                         Cycle = 0; Scanline = sl
-                        Status = state.Status &&& ~~~PpuState.SpriteZeroHit &&& ~~~PpuState.SpriteOverflow }, false)
+                        Status = state.Status &&& (~~~PpuState.SpriteZeroHit &&& 0xFFuy) &&& (~~~PpuState.SpriteOverflow &&& 0xFFuy) }, false)
         | n -> struct ({ state with Cycle = 0; Scanline = n }, false)
 
     let advanceClock (state: PpuState) : struct (PpuState * bool) =
@@ -48,6 +49,6 @@ module PpuTiming =
             wrapScanline state
         elif state.Scanline = PreRenderLine && cycle' = 1 then
             // pre-render cycle 1 で vblank フラグを落とす。
-            struct ({ state with Cycle = cycle'; Status = state.Status &&& ~~~PpuState.VBlankFlag }, false)
+            struct ({ state with Cycle = cycle'; Status = state.Status &&& (~~~PpuState.VBlankFlag &&& 0xFFuy) }, false)
         else
             struct ({ state with Cycle = cycle' }, false)

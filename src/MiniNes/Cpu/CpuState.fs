@@ -29,7 +29,8 @@ module StatusFlags =
 
     let inline isSet (p: byte) (flag: byte) = p &&& flag <> 0uy
     let inline set (p: byte) (flag: byte) = p ||| flag
-    let inline clear (p: byte) (flag: byte) = p &&& (~~~flag)
+    // Fable JS: ~~~ が 32bit NOT になるため &&& 0xFF で閉じる（.NET では冗長＝no-op）
+    let inline clear (p: byte) (flag: byte) = p &&& (~~~flag &&& 0xFFuy)
     let inline setIf (p: byte) (flag: byte) (cond: bool) = if cond then set p flag else clear p flag
 
 // 6502 CPU のレジスタ状態。★不変レコード（第1部から継続）。第2部で Cycles を追加する

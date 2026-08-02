@@ -7,7 +7,7 @@ open MiniNes
 module Interrupt =
     let private push (ctx: CpuStepContext) (v: byte) : CpuStepContext =
         let bus = Bus.write ctx.Bus (0x0100us ||| uint16 ctx.Cpu.SP) v
-        { ctx with Cpu = { ctx.Cpu with SP = ctx.Cpu.SP - 1uy }; Bus = bus }
+        { ctx with Cpu = { ctx.Cpu with SP = (ctx.Cpu.SP - 1uy) &&& 0xFFuy }; Bus = bus }
 
     /// NMI をサービスする。PC 上位/下位/P（B=0,U=1）を退避し、I をセットして $FFFA ベクタへ跳ぶ。
     /// 実機どおり 7 サイクル消費。
@@ -16,7 +16,7 @@ module Interrupt =
         let ctx = push ctx (byte (pc >>> 8)) // PCH
         let ctx = push ctx (byte pc) // PCL
         // 割込で push する P は B=0・U=1（PHP/BRK と違い B は立てない）。
-        let pFlags = (ctx.Cpu.P &&& ~~~StatusFlags.B) ||| StatusFlags.U
+        let pFlags = (ctx.Cpu.P &&& ~~~StatusFlags.B &&& 0xFFuy) ||| StatusFlags.U
         let ctx = push ctx pFlags
         let lo, bus' = Bus.read ctx.Bus 0xFFFAus
         let hi, bus'' = Bus.read bus' 0xFFFBus
@@ -31,7 +31,7 @@ module Interrupt =
         let pc = ctx.Cpu.PC
         let ctx = push ctx (byte (pc >>> 8)) // PCH
         let ctx = push ctx (byte pc) // PCL
-        let pFlags = (ctx.Cpu.P &&& ~~~StatusFlags.B) ||| StatusFlags.U
+        let pFlags = (ctx.Cpu.P &&& ~~~StatusFlags.B &&& 0xFFuy) ||| StatusFlags.U
         let ctx = push ctx pFlags
         let lo, bus' = Bus.read ctx.Bus 0xFFFEus
         let hi, bus'' = Bus.read bus' 0xFFFFus

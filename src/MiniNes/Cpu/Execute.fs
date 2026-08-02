@@ -115,7 +115,7 @@ module Execute =
     // ── レジスタ操作 ──
     let inx (ctx: CpuStepContext) (_: AddressResolution) =
         // 6502 の byte 加算は 0xFF で折り返す（.NET の byte 演算がそのまま折返す）。
-        let x = ctx.Cpu.X + 1uy
+        let x = (ctx.Cpu.X + 1uy) &&& 0xFFuy
 
         Ok
             { ctx with
@@ -171,7 +171,8 @@ module Execute =
         let cpu = ctx'.Cpu
         let c = if StatusFlags.isSet cpu.P StatusFlags.C then 1 else 0
         let sum = int cpu.A + int m + c
-        let result = byte sum
+        // Fable: byte キャストだけに頼らず 0xFF で閉じる
+        let result = byte (sum &&& 0xFF)
         let v = ((cpu.A ^^^ result) &&& (m ^^^ result) &&& 0x80uy) <> 0uy
         let p = StatusFlags.setIf cpu.P StatusFlags.C (sum > 0xFF)
         let p = StatusFlags.setIf p StatusFlags.V v
@@ -186,10 +187,10 @@ module Execute =
     let sbc (ctx: CpuStepContext) (r: AddressResolution) =
         let ctx', m = readAt ctx r.Address
         let cpu = ctx'.Cpu
-        let mInv = ~~~m
+        let mInv = ~~~m &&& 0xFFuy
         let c = if StatusFlags.isSet cpu.P StatusFlags.C then 1 else 0
         let sum = int cpu.A + int mInv + c
-        let result = byte sum
+        let result = byte (sum &&& 0xFF)
         let v = ((cpu.A ^^^ result) &&& (mInv ^^^ result) &&& 0x80uy) <> 0uy
         let p = StatusFlags.setIf cpu.P StatusFlags.C (sum > 0xFF)
         let p = StatusFlags.setIf p StatusFlags.V v
@@ -231,32 +232,32 @@ module Execute =
     // ── インクリメント / デクリメント ──
     let inc (ctx: CpuStepContext) (r: AddressResolution) =
         let ctx', m = readAt ctx r.Address
-        let v = m + 1uy // 6502 の byte 加算は 0xFF で折り返す
+        let v = (m + 1uy) &&& 0xFFuy // 6502 の byte 加算は 0xFF で折り返す
         let ctx'' = writeAt ctx' r.Address v
         Ok { ctx'' with Cpu = setNZ ctx''.Cpu v }
 
     let dec (ctx: CpuStepContext) (r: AddressResolution) =
         let ctx', m = readAt ctx r.Address
-        let v = m - 1uy // 6502 の byte 減算は 0x00 で折り返す
+        let v = (m - 1uy) &&& 0xFFuy // 6502 の byte 減算は 0x00 で折り返す
         let ctx'' = writeAt ctx' r.Address v
         Ok { ctx'' with Cpu = setNZ ctx''.Cpu v }
 
     let iny ctx _ =
-        let v = ctx.Cpu.Y + 1uy
+        let v = (ctx.Cpu.Y + 1uy) &&& 0xFFuy
 
         Ok
             { ctx with
                 Cpu = setNZ ctx.Cpu v |> fun c -> { c with Y = v } }
 
     let dex ctx _ =
-        let v = ctx.Cpu.X - 1uy
+        let v = (ctx.Cpu.X - 1uy) &&& 0xFFuy
 
         Ok
             { ctx with
                 Cpu = setNZ ctx.Cpu v |> fun c -> { c with X = v } }
 
     let dey ctx _ =
-        let v = ctx.Cpu.Y - 1uy
+        let v = (ctx.Cpu.Y - 1uy) &&& 0xFFuy
 
         Ok
             { ctx with
@@ -264,14 +265,15 @@ module Execute =
 
     // ── シフト / ローテート ──
     // ビット演算本体（値, キャリー入力 → 新値, キャリー出力）。
-    let private shl (v: byte) = (v <<< 1, v &&& 0x80uy <> 0uy)
-    let private shr (v: byte) = (v >>> 1, v &&& 0x01uy <> 0uy)
+    let private shl (v: byte) = ((v <<< 1) &&& 0xFFuy, v &&& 0x80uy <> 0uy)
+    let private shr (v: byte) = ((v >>> 1) &&& 0xFFuy, v &&& 0x01uy <> 0uy)
 
+    // Fable JS: <<< が 0x100 に膨らむため &&& 0xFF（.NET では冗長＝no-op）
     let private rolBit (v: byte) (cin: bool) =
-        ((v <<< 1) ||| (if cin then 1uy else 0uy), v &&& 0x80uy <> 0uy)
+        (((v <<< 1) ||| (if cin then 1uy else 0uy)) &&& 0xFFuy, v &&& 0x80uy <> 0uy)
 
     let private rorBit (v: byte) (cin: bool) =
-        ((v >>> 1) ||| (if cin then 0x80uy else 0uy), v &&& 0x01uy <> 0uy)
+        (((v >>> 1) ||| (if cin then 0x80uy else 0uy)) &&& 0xFFuy, v &&& 0x01uy <> 0uy)
 
     // Accumulator 版: A を変換して C/Z/N 更新。
     let private rmwA (op: byte -> bool -> byte * bool) ctx =
@@ -363,10 +365,10 @@ module Execute =
 
         { ctx with
             Bus = bus'
-            Cpu = { ctx.Cpu with SP = ctx.Cpu.SP - 1uy } } // byte 減算は 0x00 で折り返す
+            Cpu = { ctx.Cpu with SP = (ctx.Cpu.SP - 1uy) &&& 0xFFuy } } // byte 減算は 0x00 で折り返す
 
     let private pop8 (ctx: CpuStepContext) =
-        let cpu = { ctx.Cpu with SP = ctx.Cpu.SP + 1uy } // 先に SP を戻してから読む
+        let cpu = { ctx.Cpu with SP = (ctx.Cpu.SP + 1uy) &&& 0xFFuy } // 先に SP を戻してから読む
         let v, bus' = Bus.read ctx.Bus (0x0100us + uint16 cpu.SP)
         ({ ctx with Bus = bus'; Cpu = cpu }, v)
 
@@ -394,7 +396,7 @@ module Execute =
     // PLP は B を無視し U を立てて復元。
     let plp ctx _ =
         let ctx', v = pop8 ctx
-        let p = (v &&& ~~~StatusFlags.B) ||| StatusFlags.U
+        let p = (v &&& (~~~StatusFlags.B &&& 0xFFuy)) ||| StatusFlags.U
 
         Ok
             { ctx' with
@@ -403,7 +405,8 @@ module Execute =
     // ── サブルーチン ──
     // JSR: step が既に PC を次命令へ進めているので、(PC-1)=JSR 最終バイトのアドレスを push。
     let jsr ctx (r: AddressResolution) =
-        let ctx' = push16 ctx (ctx.Cpu.PC - 1us)
+        // Fable JS: uint16 減算が負数に膨らむのを &&& 0xFFFF で閉じる
+        let ctx' = push16 ctx ((ctx.Cpu.PC - 1us) &&& 0xFFFFus)
 
         Ok
             { ctx' with
@@ -415,7 +418,7 @@ module Execute =
 
         Ok
             { ctx' with
-                Cpu = { ctx'.Cpu with PC = addr + 1us } }
+                Cpu = { ctx'.Cpu with PC = (addr + 1us) &&& 0xFFFFus } }
 
     // ── 割込機械（CPU 側）──
     // BRK: Immediate 扱い＝step が PC を +2 済み。その PC を push・P に B|U を立てて push・
@@ -439,7 +442,7 @@ module Execute =
     // RTI: P を pop（B 無視・U 立て）→ PC を pop（RTS と違い +1 しない）。
     let rti ctx _ =
         let ctx1, p = pop8 ctx
-        let p = (p &&& ~~~StatusFlags.B) ||| StatusFlags.U
+        let p = (p &&& (~~~StatusFlags.B &&& 0xFFuy)) ||| StatusFlags.U
         let ctx2, pc = pop16 ctx1
 
         Ok

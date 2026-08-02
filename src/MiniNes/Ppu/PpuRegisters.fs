@@ -25,7 +25,8 @@ module PpuRegisters =
 
     // $2002 読み: 実 Status を返し vblank ビットを落とし W ラッチをクリア。
     let readStatus (ppu: PpuState) : byte * PpuState =
-        ppu.Status, { ppu with Status = ppu.Status &&& ~~~PpuState.VBlankFlag; W = false }
+        // Fable JS: ~~~ を 0xFF で閉じる
+        ppu.Status, { ppu with Status = ppu.Status &&& (~~~PpuState.VBlankFlag &&& 0xFFuy); W = false }
 
     // $2003: OamAddr のみ。
     let writeOamAddr (ppu: PpuState) (value: byte) : PpuState = { ppu with OamAddr = value }
@@ -38,7 +39,8 @@ module PpuRegisters =
         // OAM 属性バイト(offset2)は bits2-4 が実機で常に 0 として読み戻る。
         let masked = if ppu.OamAddr &&& 0x03uy = 0x02uy then value &&& 0xE3uy else value
         ppu.Oam.[int ppu.OamAddr] <- masked
-        { ppu with OamAddr = ppu.OamAddr + 1uy }
+        // Fable JS: byte 加算 wrap（.NET では冗長＝no-op）
+        { ppu with OamAddr = (ppu.OamAddr + 1uy) &&& 0xFFuy }
 
     // $2005: 1 回目=水平（coarseX→T[4:0], fineX→X）, 2 回目=垂直（coarseY→T[9:5], fineY→T[14:12]）。
     let writeScroll (ppu: PpuState) (value: byte) : PpuState =
@@ -59,7 +61,8 @@ module PpuRegisters =
     // $2007 読み: パレット($3F00+)は即返＋ReadBuf に下敷き VRAM、通常 VRAM は 1 回遅延。
     let readData (ppu: PpuState) (cart: Cartridge) : byte * PpuState =
         let addr = ppu.V &&& 0x3FFFus
-        let v' = ppu.V + vramStep ppu.Ctrl
+        // Fable JS: V 加算を 16bit に閉じる
+        let v' = (ppu.V + vramStep ppu.Ctrl) &&& 0xFFFFus
         if addr >= 0x3F00us then
             (PpuMemory.read ppu cart addr, { ppu with V = v'; ReadBuf = PpuMemory.read ppu cart (addr &&& 0x2FFFus) })
         else
@@ -68,7 +71,7 @@ module PpuRegisters =
     // $2007 書き: VRAM へ書いて V を増分。
     let writePpuData (ppu: PpuState) (cart: Cartridge) (value: byte) : PpuState =
         PpuMemory.write ppu cart (ppu.V &&& 0x3FFFus) value
-        { ppu with V = ppu.V + vramStep ppu.Ctrl }
+        { ppu with V = (ppu.V + vramStep ppu.Ctrl) &&& 0xFFFFus }
 
     // レジスタ入口。$2000-$2007 を各 writer へ委譲。
     let writeReg (ppu: PpuState) (cart: Cartridge) (reg: uint16) (value: byte) : PpuState =

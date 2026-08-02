@@ -7,8 +7,9 @@ open MiniNes.Cartridge
 module PpuBackground =
 
     // 垂直スクロール成分を t → v にコピー（VBlank 終了時に実行）。ch3-1 の applyPreRender が使う。
+    // Fable JS: ~~~ が 32bit NOT になるため 0xFFFF で閉じる（.NET では冗長＝no-op）
     let copyVertical (v: uint16) (t: uint16) : uint16 =
-        (v &&& ~~~0x7BE0us) ||| (t &&& 0x7BE0us)
+        (v &&& (~~~0x7BE0us &&& 0xFFFFus)) ||| (t &&& 0x7BE0us)
 
     // --- loopy 補助（v/t アドレスの各フィールド分解・パターン/ネームテーブル/属性アドレス導出）---
     let coarseX (v: uint16) = int (v &&& 0x001Fus)
@@ -32,21 +33,29 @@ module PpuBackground =
 
     // coarse X を+1、31 で 0 に折返し NT 水平ビット(bit10)を反転。
     let incrementCoarseX (v: uint16) : uint16 =
-        if v &&& 0x001Fus = 0x001Fus then (v &&& ~~~0x001Fus) ^^^ 0x0400us else v + 1us
+        if v &&& 0x001Fus = 0x001Fus then
+            (v &&& (~~~0x001Fus &&& 0xFFFFus)) ^^^ 0x0400us
+        else
+            (v + 1us) &&& 0xFFFFus
 
     // fine Y を+1、7 で折返して coarse Y を+1（29 で NT 垂直反転、31 は素通り）。
     let incrementFineY (v: uint16) : uint16 =
-        if v &&& 0x7000us <> 0x7000us then v + 0x1000us
+        if v &&& 0x7000us <> 0x7000us then
+            (v + 0x1000us) &&& 0xFFFFus
         else
-            let v' = v &&& ~~~0x7000us
+            let v' = v &&& (~~~0x7000us &&& 0xFFFFus)
             let cy = coarseY v'
-            if cy = 29 then (v' &&& ~~~0x03E0us) ^^^ 0x0800us
-            elif cy = 31 then v' &&& ~~~0x03E0us
-            else v' + 0x0020us
+
+            if cy = 29 then
+                (v' &&& (~~~0x03E0us &&& 0xFFFFus)) ^^^ 0x0800us
+            elif cy = 31 then
+                v' &&& (~~~0x03E0us &&& 0xFFFFus)
+            else
+                (v' + 0x0020us) &&& 0xFFFFus
 
     // 水平スクロール成分を t → v にコピー（各可視ラインの cycle 257 で実行・ch3-4）。
     let copyHorizontal (v: uint16) (t: uint16) : uint16 =
-        (v &&& ~~~0x041Fus) ||| (t &&& 0x041Fus)
+        (v &&& (~~~0x041Fus &&& 0xFFFFus)) ||| (t &&& 0x041Fus)
 
     // 1 スキャンラインの BG 描画（33 タイル fetch → fineX ずらして 256px 切り出し）。
     let renderScanline (state: PpuState) (cart: Cartridge) : PpuState =

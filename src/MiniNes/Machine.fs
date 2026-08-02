@@ -1,8 +1,10 @@
 // CPU・PPU・Cartridge を 1 つに結線して 1 本の ROM を動かす。第1部のゴール。
 module MiniNes.Machine
 
+#if !FABLE_COMPILER
 open System.IO
 open System.IO.Compression
+#endif
 open MiniNes.Cartridge
 open MiniNes.Mapper
 open MiniNes.Cpu
@@ -62,7 +64,9 @@ let runUntilForever (m: Machine) (maxSteps: int) : Machine =
             let hi, bus3 = Bus.read bus2 (pc + 2us)
             bus <- bus3
             let target = uint16 lo ||| (uint16 hi <<< 8)
-            if target = pc then stop <- true
+
+            if target = pc then
+                stop <- true
 
         if not stop then
             // ★step は新 API＝CpuStepContext を受け Result を返す。CpuStepContext と Machine は
@@ -90,19 +94,24 @@ let private tickPpu (bus: Bus.BusState) (dots: int) : Bus.BusState * bool =
 ///   1 命令遅延で配送する。
 let private stepOnce (cpu: CpuState) (bus: Bus.BusState) : CpuState * Bus.BusState * bool =
     let before = cpu.Cycles
+
     match Cpu.step { Cpu = cpu; Bus = bus } with
     | Ok ctx ->
         let cycles = int (ctx.Cpu.Cycles - before)
         let bus', nmi = tickPpu ctx.Bus (cycles * 3)
         // APU を消費 CPU サイクル分進める（PPU と同じ「命令の縫い目」・第6部）。
-        let bus'' = { bus' with Apu = Apu.tickCycles bus'.Apu cycles }
+        let bus'' =
+            { bus' with
+                Apu = Apu.tickCycles bus'.Apu cycles }
         // DMC がサンプルバイトを要求していれば Bus から読んで供給する。
         // ★実機の 4 サイクル CPU 停止（DMA スチール）は省略＝honest gap（音の精度には十分）。
         let bus3 =
             if Apu.dmcNeedsByte bus''.Apu then
                 let addr = Apu.dmcAddress bus''.Apu
                 let b, busR = Bus.read bus'' addr
-                { busR with Apu = Apu.dmcProvideByte busR.Apu b }
+
+                { busR with
+                    Apu = Apu.dmcProvideByte busR.Apu b }
             else
                 bus''
 
@@ -112,7 +121,10 @@ let private stepOnce (cpu: CpuState) (bus: Bus.BusState) : CpuState * Bus.BusSta
 /// arm NMI（NmiPending）を取り出してクリアする。戻り値 bool = 取り出せたか。
 let private takeArmPending (bus: Bus.BusState) : Bus.BusState * bool =
     match bus.Ppu with
-    | Some p when p.NmiPending -> { bus with Ppu = Some { p with NmiPending = false } }, true
+    | Some p when p.NmiPending ->
+        { bus with
+            Ppu = Some { p with NmiPending = false } },
+        true
     | _ -> bus, false
 
 /// 1 命令進める共通ルーチン。NMI 配送タイミングは:
@@ -126,6 +138,7 @@ let private advanceInstruction (cpu: CpuState) (bus: Bus.BusState) : CpuState * 
     // 前命令で arm された NMI を先に取り出す（今命令が新たに arm する分と混ざらないよう先にクリア）。
     let bus0, armToService = takeArmPending bus
     let cpu', bus', vblankNmi = stepOnce cpu bus0
+
     if vblankNmi || armToService then
         let ctx = Interrupt.serviceNmi { Cpu = cpu'; Bus = bus' }
         ctx.Cpu, ctx.Bus
@@ -146,39 +159,64 @@ let step (m: Machine) : Machine =
 /// 1 フレーム分（FrameCount が 1 増えるまで）CPU/PPU を駆動する。NMI 配送は advanceInstruction が扱う。
 let runFrame (m: Machine) : Machine =
     let startFrame =
-        match m.Bus.Ppu with Some p -> p.FrameCount | None -> 0UL
+        match m.Bus.Ppu with
+        | Some p -> p.FrameCount
+        | None -> 0UL
+
     let mutable cpu = m.Cpu
     let mutable bus = m.Bus
     let mutable guard = 0
-    let frameOf (b: Bus.BusState) = match b.Ppu with Some p -> p.FrameCount | None -> 0UL
+
+    let frameOf (b: Bus.BusState) =
+        match b.Ppu with
+        | Some p -> p.FrameCount
+        | None -> 0UL
+
     while frameOf bus = startFrame && guard < 100000 do
         let cpu', bus' = advanceInstruction cpu bus
         cpu <- cpu'
         bus <- bus'
         guard <- guard + 1
+
     { Cpu = cpu; Bus = bus }
 
 /// フロントエンドからのボタン状態反映（bit0=A, 1=B, 2=Select, 3=Start, 4=Up, 5=Down, 6=Left, 7=Right）。
 /// 毎フレーム頭に注入する（入力粒度はフレーム単位・遅延最大 1 フレーム）。
 let setButtons (m: Machine) (buttons: byte) : Machine =
-    { m with Bus = { m.Bus with Controller = Controller.setButtons m.Bus.Controller buttons } }
+    { m with
+        Bus =
+            { m.Bus with
+                Controller = Controller.setButtons m.Bus.Controller buttons } }
 
 /// 未読の PCM サンプルを取り出す（フロントエンドの音声供給・WAV 書き出し用）。
 let drainAudio (m: Machine) : Machine * int16[] =
     let apu', samples = Apu.drainPcm m.Bus.Apu
-    { m with Bus = { m.Bus with Apu = apu' } }, samples
+
+    { m with
+        Bus = { m.Bus with Apu = apu' } },
+    samples
+
+/// PPU の FrameBuffer（ARGB uint32・256×240）。無ければ空配列。
+/// ★Fable フロントはこれを直接 canvas に blit する（renderToRgba 経由だと毎フレ確保で FPS 死）。
+let frameBuffer (m: Machine) : uint32[] =
+    match m.Bus.Ppu with
+    | Some ppu -> ppu.FrameBuffer
+    | None -> [||]
 
 /// 現在の画面を 256x240 の RGBA で返す（駆動中に蓄積済みの FrameBuffer を変換するだけ）。
+/// Silk / PNG / テスト向け。ブラウザのホットパスでは使わない（frameBuffer + 32bit blit）。
 let renderToRgba (m: Machine) : byte[] =
     match m.Bus.Ppu with
     | Some ppu ->
         let out = Array.zeroCreate<byte> (256 * 240 * 4)
+
         for i in 0 .. 256 * 240 - 1 do
             let argb = ppu.FrameBuffer.[i]
             out.[i * 4] <- byte (argb >>> 16)
             out.[i * 4 + 1] <- byte (argb >>> 8)
             out.[i * 4 + 2] <- byte argb
             out.[i * 4 + 3] <- 0xFFuy
+
         out
     | None -> Array.zeroCreate (256 * 240 * 4)
 
@@ -195,13 +233,19 @@ let ppuMask (m: Machine) : byte =
     | None -> 0uy
 
 // ── 確認用 PNG 出力（本筋の外・.NET 標準ライブラリのみ・NuGet 依存なし） ──
+// ブラウザ（Fable）では System.IO が無いのでネイティブ専用。
 
+#if !FABLE_COMPILER
 let private crcTable =
     Array.init 256 (fun n ->
         let mutable c = uint32 n
 
         for _ in 0..7 do
-            c <- if c &&& 1u <> 0u then 0xEDB88320u ^^^ (c >>> 1) else c >>> 1
+            c <-
+                if c &&& 1u <> 0u then
+                    0xEDB88320u ^^^ (c >>> 1)
+                else
+                    c >>> 1
 
         c)
 
@@ -248,7 +292,14 @@ let savePng (m: Machine) (path: string) : unit =
         ms.ToArray()
 
     let zlib = Array.concat [ [| 0x78uy; 0x9Cuy |]; deflated; be32 (adler32 raw) ]
-    let ihdr = Array.concat [ be32 (uint32 w); be32 (uint32 h); [| 8uy; 6uy; 0uy; 0uy; 0uy |] ]
+
+    let ihdr =
+        Array.concat [ be32 (uint32 w); be32 (uint32 h); [| 8uy; 6uy; 0uy; 0uy; 0uy |] ]
+
     let signature = [| 0x89uy; 0x50uy; 0x4Euy; 0x47uy; 0x0Duy; 0x0Auy; 0x1Auy; 0x0Auy |]
-    let png = Array.concat [ signature; chunk "IHDR" ihdr; chunk "IDAT" zlib; chunk "IEND" [||] ]
+
+    let png =
+        Array.concat [ signature; chunk "IHDR" ihdr; chunk "IDAT" zlib; chunk "IEND" [||] ]
+
     File.WriteAllBytes(path, png)
+#endif

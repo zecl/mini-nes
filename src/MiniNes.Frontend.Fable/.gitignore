@@ -1,0 +1,6 @@
+# MiniNes Fable — local build artifacts (paths relative to this folder)
+build/
+dist/
+node_modules/
+bin/
+obj/

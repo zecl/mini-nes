@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MiniNes — browser (Fable)</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: #0b0b0e;
+        color: #e8e8ec;
+        font-family: system-ui, sans-serif;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 24px 16px;
+      }
+      h1 { margin: 0 0 8px; font-size: 1.6rem; letter-spacing: 0.08em; }
+      .tag { color: #9aa0a6; font-size: 0.85rem; margin-bottom: 16px; }
+      canvas {
+        display: block;
+        image-rendering: pixelated;
+        width: 512px;
+        max-width: calc(100vw - 48px);
+        aspect-ratio: 256 / 240;
+        background: #000;
+        border: 1px solid #333;
+        border-radius: 6px;
+      }
+      .actions { margin: 16px 0; display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+      #rom { display: none; }
+      .btn {
+        border: 1px solid #444;
+        background: #1a1a22;
+        color: #e8e8ec;
+        padding: 8px 14px;
+        border-radius: 8px;
+        cursor: pointer;
+        font: inherit;
+      }
+      .btn:hover { border-color: #e60012; }
+      #status { color: #9aa0a6; font-size: 0.85rem; min-height: 1.2em; }
+      .keys { color: #9aa0a6; font-size: 0.8rem; margin-top: 12px; line-height: 1.6; text-align: center; }
+      kbd {
+        display: inline-block;
+        padding: 2px 6px;
+        border: 1px solid #444;
+        border-radius: 4px;
+        background: #18181f;
+        font-family: monospace;
+        font-size: 0.75rem;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>MiniNes</h1>
+    <div class="tag">F# → JS (Fable) · 第8部ブラウザ出口</div>
+    <canvas id="screen" width="256" height="240"></canvas>
+    <div class="actions">
+      <input type="file" id="rom" accept=".nes" />
+      <label for="rom" class="btn">ROM を開く (.nes)</label>
+    </div>
+    <div id="status"></div>
+    <div class="keys">
+      <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> 十字
+      · <kbd>X</kbd> A · <kbd>Z</kbd> B · <kbd>Enter</kbd> Start · <kbd>右Shift</kbd> Select<br />
+      音はクリックまたはキー操作のあと鳴り始めます
+    </div>
+    <script type="module" src="./build/App.js"></script>
+  </body>
+</html>

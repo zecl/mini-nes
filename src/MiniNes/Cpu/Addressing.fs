@@ -81,4 +81,6 @@ module Addressing =
             ok { ctx with Bus = bus''' } addr (pageCrossed base' addr)
         | Relative ->
             let offset, bus' = Bus.read ctx.Bus operandPc
-            ok { ctx with Bus = bus' } (uint16 (int operandPc + 1 + int (int8 offset))) 0
+            // Fable JS: 相対分岐先を 16bit に閉じる
+            let target = (int operandPc + 1 + int (int8 offset)) &&& 0xFFFF
+            ok { ctx with Bus = bus' } (uint16 target) 0
