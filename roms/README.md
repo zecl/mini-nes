@@ -72,7 +72,7 @@ sprite_hit `07.screen_bottom` / `09.timing_basics` / `10.timing_order` ほか。
 ## blargg APU テスト（第6部 APU 検証用・`apu/` 配下・出典明記で同梱）
 
 `apu/*.nes` は第6部（ch6-3）の受け入れゲート＝blargg の apu_test（$6000 テキストプロトコル）を
-MiniNes で実際にパスさせる curated サブセット。実測で確認したとおり **8 本すべて PASS**（MiniNes は APU を命令の縫い目でまとめて進めるが、内部で
+MiniNes で実際にパスさせる curated サブセット。実測確認したとおり **8 本すべて PASS**（MiniNes は APU を命令の縫い目でまとめて進めるが、内部で
 1 サイクルずつ tick するため APU サイクル精度を保ち、jitter / len_timing / irq_flag_timing も通る）
 ＝gap ゼロで 8 本すべて同梱する。
 
