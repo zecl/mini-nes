@@ -3,8 +3,8 @@ namespace MiniNes.Cpu
 open MiniNes
 
 // アドレッシングモードに従って「実効アドレス」を解決する。
-// ★MiniNes の Bus.read は (値, 新Bus) を返す（お手本の FsNes.Core は (bus, 値) で逆順）。
-//   以下その順で受ける。$2002 読みの副作用ゆえ新 Bus も返るので受け直す。
+// MiniNes の Bus.read は (値, 新Bus) を返す（お手本の FsNes.Core は (bus, 値) で逆順）。
+// 以下その順で受ける。$2002 読みの副作用ゆえ新 Bus も返るので受け直す。
 // Task 1（ch2-1）ではまず Hello,World! が使うモードだけ実装する。残りは Task 2（ch2-2）。
 module Addressing =
     let private readWord (ctx: CpuStepContext) (addr: uint16) =
@@ -12,8 +12,8 @@ module Addressing =
         let hi, bus'' = Bus.read bus' (addr + 1us)
         ({ ctx with Bus = bus'' }, uint16 lo ||| (uint16 hi <<< 8))
 
-    // ★NES ハードウェアバグ: 間接 JMP で $xxFF のページ境界をまたぐと、上位バイトは
-    //   $xx00 から読む（$(xx+1)00 でなく）。6502 の有名な折返しバグを忠実に再現する。
+    // NES ハードウェアバグ: 間接 JMP で $xxFF のページ境界をまたぐと、上位バイトは
+    // $xx00 から読む（$(xx+1)00 でなく）。6502 の有名な折返しバグを忠実に再現する。
     let private readWordWithBug (ctx: CpuStepContext) (addr: uint16) =
         let lo, bus' = Bus.read ctx.Bus addr
         // 下位バイトだけ +1 して折り返す（上位ページは固定）。
@@ -54,13 +54,13 @@ module Addressing =
             ok { ctx with Bus = bus' } (uint16 b) 0
         | ZeroPageX ->
             let b, bus' = Bus.read ctx.Bus operandPc
-            // ★ゼロページ内で折り返す（0xFF+X が 0x1xx にならず 0x00〜へ回る）。
+            // ゼロページ内で折り返す（0xFF+X が 0x1xx にならず 0x00〜へ回る）。
             ok { ctx with Bus = bus' } (uint16 ((b + ctx.Cpu.X) &&& 0xFFuy)) 0
         | ZeroPageY ->
             let b, bus' = Bus.read ctx.Bus operandPc
             ok { ctx with Bus = bus' } (uint16 ((b + ctx.Cpu.Y) &&& 0xFFuy)) 0
         | Indirect ->
-            // JMP ($xxxx)。ポインタを読み、そこから実効アドレスを読む（★$xxFF 折返しバグ）。
+            // JMP ($xxxx)。ポインタを読み、そこから実効アドレスを読む（$xxFF 折返しバグ）。
             let ctx', ptr = readWord ctx operandPc
             let ctx'', addr = readWordWithBug ctx' ptr
             ok ctx'' addr 0

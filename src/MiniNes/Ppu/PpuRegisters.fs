@@ -9,8 +9,8 @@ module PpuRegisters =
         if ctrl &&& PpuState.VramIncStep <> 0uy then 32us else 1us
 
     // $2000: Ctrl 更新＋T の NT ビット(bit10-11)を反映。
-    // ★NMI-enable ビット(bit7)が 0→1 に遷移し、かつ既に VBlank 中なら即 NMI を arm する
-    //   （レベルトリガの基本仕様）。0→1 遷移でのみ 1 回・毎書込ではない。
+    // NMI-enable ビット(bit7)が 0→1 に遷移し、かつ既に VBlank 中なら即 NMI を arm する
+    // （レベルトリガの基本仕様）。0→1 遷移でのみ 1 回・毎書込ではない。
     let writeCtrl (ppu: PpuState) (value: byte) : PpuState =
         let armNmi =
             ppu.Ctrl &&& PpuState.NmiEnable = 0uy

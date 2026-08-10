@@ -159,7 +159,7 @@ let main argv =
     )
 
     // ウィンドウを閉じるとき音声プレイヤーを破棄する。
-    // ★Dispose は明示的インターフェース実装ゆえ p.Dispose() は不可＝IDisposable へキャストして呼ぶ。
+    // Dispose は明示的インターフェース実装ゆえ p.Dispose() は不可＝IDisposable へキャストして呼ぶ。
     window.add_Closing (Action(fun () -> player |> Option.iter (fun p -> (p :> System.IDisposable).Dispose())))
 
     window.add_Render (Action<float>(fun _ -> renderer.Render(renderToRgba m)))

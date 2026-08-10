@@ -21,7 +21,7 @@ let private runUntilDisplayOn (m: Machine.Machine) : Machine.Machine =
 let ``hello_nesを実行するとネームテーブルにHが書かれる`` () =
     let rom = File.ReadAllBytes romPath
     let m = Machine.loadRom rom
-    // ★runFrame は新しい Machine を返すので受け直す（実 Status 化により毎フレーム PPU を駆動）。
+    // runFrame は新しい Machine を返すので受け直す（実 Status 化により毎フレーム PPU を駆動）。
     let m = runUntilDisplayOn m
     // 'H' = $48（CHR グリフ配置に合わせる）。中央付近タイルに出現
     let vram = Machine.nametable m

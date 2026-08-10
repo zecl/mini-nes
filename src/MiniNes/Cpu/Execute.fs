@@ -4,7 +4,7 @@ open MiniNes
 
 // 命令ごとの実行関数。ctx と解決済み r:AddressResolution を受け、新しい ctx を Result で返す
 // 純粋関数。第1部の巨大 match の各ケースが、ここの独立した関数に分解される。
-// ★read は MiniNes 順 (値, 新Bus)。Task 1（ch2-1）ではまず Hello,World! が踏むぶんだけ実装し、以降のタスクで命令を足す。
+// read は MiniNes 順 (値, 新Bus)。Task 1（ch2-1）ではまず Hello,World! が踏むぶんだけ実装し、以降のタスクで命令を足す。
 module Execute =
     // 値の Z（ゼロ）と N（bit7）を反映した CpuState を返す共通ヘルパ。
     let private setNZ (cpu: CpuState) (v: byte) =
@@ -165,7 +165,7 @@ module Execute =
                 Cpu = { ctx'.Cpu with P = p } }
 
     // ── 演算（加減算） ──
-    // ADC: A = A + M + C。★V（符号付きオーバーフロー）= (A^r)&(M^r)&0x80、C = 結果>0xFF。
+    // ADC: A = A + M + C。V（符号付きオーバーフロー）= (A^r)&(M^r)&0x80、C = 結果>0xFF。
     let adc (ctx: CpuStepContext) (r: AddressResolution) =
         let ctx', m = readAt ctx r.Address
         let cpu = ctx'.Cpu
@@ -327,7 +327,7 @@ module Execute =
         else
             Ok ctx
 
-    // 分岐命令ごとに条件（フラグ）を閉じ込める。★分岐可否は ctx.Cpu.P を見て決める。
+    // 分岐命令ごとに条件（フラグ）を閉じ込める。分岐可否は ctx.Cpu.P を見て決める。
     let bpl ctx r =
         branchIf (not (StatusFlags.isSet ctx.Cpu.P StatusFlags.N)) ctx r
 
@@ -422,8 +422,8 @@ module Execute =
 
     // ── 割込機械（CPU 側）──
     // BRK: Immediate 扱い＝step が PC を +2 済み。その PC を push・P に B|U を立てて push・
-    //   I をセット・IRQ/BRK ベクタ $FFFE/$FFFF から PC を読む。
-    //   ★NMI/IRQ の実配送は第3部（発火源＝PPU vblank が要る）。
+    // I をセット・IRQ/BRK ベクタ $FFFE/$FFFF から PC を読む。
+    // NMI/IRQ の実配送は第3部（発火源＝PPU vblank が要る）。
     let brk ctx _ =
         let ctx1 = push16 ctx ctx.Cpu.PC
         let ctx2 = push8 ctx1 (ctx1.Cpu.P ||| StatusFlags.B ||| StatusFlags.U)

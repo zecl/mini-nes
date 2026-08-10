@@ -1,7 +1,7 @@
 // CPU から見えるメモリ空間（バス）。第1部を通して育てていく。
-// ★RAM は可変配列（byte[]）で in-place 更新する＝ホットパスは可変で速度を確保。
-//   一方 CPU のレジスタ（CpuState）・PPU（PpuState）は不変レコード。
-//   「小さな状態＝不変・大きなメモリ＝可変配列」（0-3 の使い分け）。
+// RAM は可変配列（byte[]）で in-place 更新する＝ホットパスは可変で速度を確保。
+// 一方 CPU のレジスタ（CpuState）・PPU（PpuState）は不変レコード。
+// 「小さな状態＝不変・大きなメモリ＝可変配列」（0-3 の使い分け）。
 module MiniNes.Bus
 
 open MiniNes.Cartridge
@@ -30,8 +30,8 @@ let initial () =
       Ppu = None
       Apu = Apu.initial () }
 
-/// メモリ読み。★（値, 新しい BusState）を返す。
-/// $2002（PPUSTATUS）読みは PPU のアドレスラッチをリセットする【副作用】があるため、
+/// メモリ読み。（値, 新しい BusState）を返す。
+/// $2002（PPUSTATUS）読みは PPU のアドレスラッチをリセットする副作用があるため、
 /// 値だけでなく変化後の Bus も返す＝副作用を型で見える化する（不変設計の正直さ・0-3 の実演）。
 let read (bus: BusState) (addr: uint16) : byte * BusState =
     if addr < 0x2000us then
@@ -73,7 +73,7 @@ let read (bus: BusState) (addr: uint16) : byte * BusState =
     else
         0uy, bus
 
-/// メモリ書き。★新しい BusState を返す。RAM は可変配列を in-place 更新するだけなので Bus は
+/// メモリ書き。新しい BusState を返す。RAM は可変配列を in-place 更新するだけなので Bus は
 /// そのまま、PPU レジスタ書き込みは新しい PpuState に差し替えた Bus を返す。
 let write (bus: BusState) (addr: uint16) (value: byte) : BusState =
     if addr < 0x2000us then

@@ -33,10 +33,10 @@ module StatusFlags =
     let inline clear (p: byte) (flag: byte) = p &&& (~~~flag &&& 0xFFuy)
     let inline setIf (p: byte) (flag: byte) (cond: bool) = if cond then set p flag else clear p flag
 
-// 6502 CPU のレジスタ状態。★不変レコード（第1部から継続）。第2部で Cycles を追加する
-//   （nestest のログ末尾 CYC 列と突合するため）。
-//   NMI/IRQ のペンディング等の割込配送用フィールドは、発火源（PPU の vblank）が要るため
-//   第3部で足す＝第2部の時点では不要。
+// 6502 CPU のレジスタ状態。不変レコード（第1部から継続）。第2部で Cycles を追加する
+// （nestest のログ末尾 CYC 列と突合するため）。
+// NMI/IRQ のペンディング等の割込配送用フィールドは、発火源（PPU の vblank）が要るため
+// 第3部で足す＝第2部の時点では不要。
 type CpuState =
     { A: byte
       X: byte

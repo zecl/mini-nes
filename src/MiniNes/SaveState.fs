@@ -1,10 +1,10 @@
 namespace MiniNes
 
-// ★save-state は純粋部（DTO 変換・toDto/applyDto）と不純部（直列化・ハッシュ・File I/O）に分ける。
+// save-state は純粋部（DTO 変換・toDto/applyDto）と不純部（直列化・ハッシュ・File I/O）に分ける。
 // 純粋部は両対応（Fable でもコンパイル）＝ブラウザでも save/load が動く。不純部だけ #if で分岐:
-//   - romHash: native=SHA256 / Fable=FNV-1a（JS に SHA256 が無い。別 ROM 誤適用検出用ゆえ非暗号で十分）
-//   - serialize/deserialize: native=System.Text.Json / Fable=Thoth.Json.Auto
-//   - File I/O（slot ファイル名）: native 限定（ブラウザは localStorage を Frontend.Fable 側で使う）
+// - romHash: native=SHA256 / Fable=FNV-1a（JS に SHA256 が無い。別 ROM 誤適用検出用ゆえ非暗号で十分）
+// - serialize/deserialize: native=System.Text.Json / Fable=Thoth.Json.Auto
+// - File I/O（slot ファイル名）: native 限定（ブラウザは localStorage を Frontend.Fable 側で使う）
 // 模範解答: src/FsNes.Core/Emulator/SaveState.fs（思想の移植・バイト互換はしない）。
 open MiniNes.Cartridge
 open MiniNes.Mapper
@@ -22,7 +22,7 @@ open Thoth.Json
 #endif
 
 /// MiniNes のどこでもセーブ。
-/// ★純粋: toDto / applyDto（File I/O なし）。不純: serialize / deserialize は byte[] のみ。
+/// 純粋: toDto / applyDto（File I/O なし）。不純: serialize / deserialize は byte[] のみ。
 /// スロット path / localStorage キーの結合は Frontend。
 module SaveState =
 
@@ -30,7 +30,7 @@ module SaveState =
 
 #if !FABLE_COMPILER
     /// 静的 ROM 識別用ハッシュ（16 進小文字）。
-    /// ★CHR-RAM 本体はセーブで変わるのでハッシュ材料に入れない。
+    /// CHR-RAM 本体はセーブで変わるのでハッシュ材料に入れない。
     /// 材料: Prg ∥ Mapper(1B) ∥ ChrIsRam(1B) ∥（CHR-ROM 時のみ Chr）
     let romHash (cart: Cartridge) : string =
         use sha = SHA256.Create()
@@ -229,7 +229,7 @@ module SaveState =
         sprintf "%s.slot%d.savestate.json" baseName slot
 #else
     // Fable: Thoth.Json.Auto。uint64/int64 は Extra.withUInt64/withInt64。
-    // ★native STJ とは JSON 形状が違い得るが、ブラウザ内で save/load が一致すれば十分。
+    // native STJ とは JSON 形状が違い得るが、ブラウザ内で save/load が一致すれば十分。
     let private extra = Extra.empty |> Extra.withInt64 |> Extra.withUInt64
 
     let serialize (s: SaveState) : byte[] =

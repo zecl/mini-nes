@@ -1,6 +1,6 @@
 /// canvas 描画の薄い相互運用（お手本の Interop と同型）。
 /// MiniNes の FrameBuffer(ARGB uint32[]) を ImageData へ 32bit 単位で書く。
-/// ★毎フレーム renderToRgba（byte[] 新規確保＋4 倍ループ）すると JS では FPS が死ぬ。
+/// 毎フレーム renderToRgba（byte[] 新規確保＋4 倍ループ）すると JS では FPS が死ぬ。
 module MiniNes.Frontend.Fable.Interop
 
 open Browser.Types
@@ -13,7 +13,7 @@ let u32View (img: ImageData) : uint32[] =
     emitJsExpr img "new Uint32Array($0.data.buffer)"
 
 /// FrameBuffer(ARGB 256×240) を ImageData に変換して canvas に描画する。
-/// ★canvas の ImageData は little-endian の 0xAABBGGRR ＝ ARGB(0xAARRGGBB) とは
+/// canvas の ImageData は little-endian の 0xAABBGGRR ＝ ARGB(0xAARRGGBB) とは
 /// R と B が入れ替わる。α は 0xFF 固定。
 /// view は起動時に 1 回作った Uint32Array を使い回す（毎フレ new しない）。
 let blitFrame (ctx: CanvasRenderingContext2D) (img: ImageData) (view: uint32[]) (frame: uint32[]) : unit =

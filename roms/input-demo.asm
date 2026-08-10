@@ -11,7 +11,7 @@ pad = $00              ; ゼロページ: 集約したボタンバイト
 .segment "HEADER"
   .byte "NES", $1A
   .byte $02            ; PRG 16KB x2
-  .byte $01            ; CHR 8KB x1（CHR-ROM。★byte5 と .incbin の整合）
+  .byte $01            ; CHR 8KB x1（CHR-ROM。byte5 と .incbin の整合）
   .byte $00            ; byte6: mapper 0, 横ミラー
   .byte $00            ; byte7
 

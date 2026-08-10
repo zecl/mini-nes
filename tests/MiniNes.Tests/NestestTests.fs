@@ -8,7 +8,7 @@ open MiniNes
 open MiniNes.Cartridge
 open MiniNes.Cpu
 
-// 第2部の最終機械検証ゲート。nestest.nes を $C000 から自動実行し、各命令の実行【前】の
+// 第2部の最終機械検証ゲート。nestest.nes を $C000 から自動実行し、各命令の実行前の
 // レジスタ状態（PC/A/X/Y/P/SP/CYC）を nestest.log（golden trace）と 1 行ずつ突合する。
 // 非公式命令が始まる直前（log 5004 行目=1-indexed）までを公式範囲としてゲートする。
 

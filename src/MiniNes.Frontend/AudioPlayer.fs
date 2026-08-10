@@ -11,7 +11,7 @@ open Microsoft.FSharp.NativeInterop
 /// プレイヤー。8 本のバッファをリングにしてフレーム単位でストリーミングする。
 /// 初期化失敗時は tryCreate が Error を返し、呼び出し側が無音で続行する（クラッシュしない）。
 ///
-/// ★模範解答の AudioPlayer.fs の Feed / tryCreate / Dispose と内部核（プリバッファ・
+/// 模範解答の AudioPlayer.fs の Feed / tryCreate / Dispose と内部核（プリバッファ・
 /// 枯渇復帰）のみを移植。ポーズ / 早送り / バンド制御（Pause / Resume / Cushion / CushionControl）は
 /// 教材 Frontend が使わないため省略した（完全版はデバッガ編＝模範解答の FsNes.Core を参照）。
 type AudioPlayer
@@ -56,7 +56,7 @@ type AudioPlayer
         getSourceInt GetSourceInteger.SourceState = int SourceState.Playing
 
     /// ソースを AL_INITIAL へ戻し、全バッファを空きプールへ復元する。
-    /// ★既知の罠: 停止（AL_STOPPED）のまま再充填すると、積み直したバッファが即 processed 扱いで
+    /// 既知の罠: 停止（AL_STOPPED）のまま再充填すると、積み直したバッファが即 processed 扱いで
     /// 回収され続け、queued が 1 から増えず再生が永久に再開しない。SourceRewind で AL_INITIAL に
     /// 戻してこれを防ぐ（枯渇復帰が使う）。
     let resetToInitial () =
@@ -87,7 +87,7 @@ type AudioPlayer
                 al.SourceQueueBuffers(source, queueScratch)
 
             // プリバッファ: 全バッファが埋まり（= クッション確保）かつ停止中のときだけ再生開始/再開。
-            // ★1 本だけで再生開始すると即枯渇するため、満杯になるまで貯めてから鳴らす（未再生下限維持）。
+            // 1 本だけで再生開始すると即枯渇するため、満杯になるまで貯めてから鳴らす（未再生下限維持）。
             if not started && freeBuffers.Count = 0 then
                 al.SourcePlay source
                 started <- true

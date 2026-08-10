@@ -26,15 +26,15 @@ module OpcodeTable =
         set 0x9A (entry "TXS" Implied 2 false Execute.txs)
         set 0xE8 (entry "INX" Implied 2 false Execute.inx)
         set 0x2C (entry "BIT" Absolute 4 false Execute.bit)
-        // ★分岐は条件（フラグ）を Execute.bpl/bne/beq に閉じ込め済み。固定 bool は渡さない。
+        // 分岐は条件（フラグ）を Execute.bpl/bne/beq に閉じ込め済み。固定 bool は渡さない。
         set 0x10 (entry "BPL" Relative 2 false Execute.bpl)
         set 0xD0 (entry "BNE" Relative 2 false Execute.bne)
         set 0xF0 (entry "BEQ" Relative 2 false Execute.beq)
         set 0xE0 (entry "CPX" Immediate 2 false Execute.cpx)
         set 0x4C (entry "JMP" Absolute 3 false Execute.jmp)
 
-        // ── ch2-3: ロード/ストア/転送/フラグ操作（★indexed read=LDA/LDX/LDY の absX/absY/indY のみ
-        //    ページペナルティ true。store 系は false=BaseCycles に含む）──
+        // ── ch2-3: ロード/ストア/転送/フラグ操作（indexed read=LDA/LDX/LDY の absX/absY/indY のみ
+        // ページペナルティ true。store 系は false=BaseCycles に含む）──
         set 0xA5 (entry "LDA" ZeroPage 3 false Execute.lda)
         set 0xB5 (entry "LDA" ZeroPageX 4 false Execute.lda)
         set 0xB9 (entry "LDA" AbsoluteY 4 true Execute.lda)
@@ -176,6 +176,6 @@ module OpcodeTable =
         set 0x28 (entry "PLP" Implied 4 false Execute.plp)
         set 0x20 (entry "JSR" Absolute 6 false Execute.jsr)
         set 0x60 (entry "RTS" Implied 6 false Execute.rts)
-        set 0x00 (entry "BRK" Immediate 7 false Execute.brk) // ★Immediate=step が PC を +2 する（お手本忠実）
+        set 0x00 (entry "BRK" Immediate 7 false Execute.brk) // Immediate=step が PC を +2 する（お手本忠実）
         set 0x40 (entry "RTI" Implied 6 false Execute.rti)
         t

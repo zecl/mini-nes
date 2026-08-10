@@ -12,8 +12,8 @@ open MiniNes.Ppu
 open MiniNes.Input
 open MiniNes.Apu
 
-// ★不変設計: Machine は「CPU レジスタ(CpuState)」と「メモリ側(BusState)」の組。
-//   どちらも不変レコード。実行するたびに新しい Machine を作って返す。
+// 不変設計: Machine は「CPU レジスタ(CpuState)」と「メモリ側(BusState)」の組。
+// どちらも不変レコード。実行するたびに新しい Machine を作って返す。
 // BusState が [<NoComparison; NoEquality>] のため、それを含む Machine も同様に明示する。
 [<NoComparison; NoEquality>]
 type Machine = { Cpu: CpuState; Bus: Bus.BusState }
@@ -46,7 +46,7 @@ let loadRom (rom: byte[]) : Machine =
     { Cpu = cpu; Bus = bus }
 
 /// 最大 maxSteps 命令まで step し、forever ループ（JMP が自分自身へ）に到達したら止める。
-/// ★不変ゆえ、実行後の【新しい Machine】を返す（cpu/bus を順に受け直す）。
+/// 不変ゆえ、実行後の新しい Machineを返す（cpu/bus を順に受け直す）。
 let runUntilForever (m: Machine) (maxSteps: int) : Machine =
     let mutable cpu = m.Cpu
     let mutable bus = m.Bus
@@ -69,8 +69,8 @@ let runUntilForever (m: Machine) (maxSteps: int) : Machine =
                 stop <- true
 
         if not stop then
-            // ★step は新 API＝CpuStepContext を受け Result を返す。CpuStepContext と Machine は
-            //   同名フィールド {Cpu;Bus} ゆえ型注釈で CpuStepContext と明示する。
+            // step は新 API＝CpuStepContext を受け Result を返す。CpuStepContext と Machine は
+            // 同名フィールド {Cpu;Bus} ゆえ型注釈で CpuStepContext と明示する。
             match Cpu.step ({ Cpu = cpu; Bus = bus }: CpuStepContext) with
             | Ok ctx' ->
                 cpu <- ctx'.Cpu
@@ -90,8 +90,8 @@ let private tickPpu (bus: Bus.BusState) (dots: int) : Bus.BusState * bool =
 
 /// 1 命令実行し、消費サイクル ×3 だけ PPU を進める。
 /// 戻り値の bool = vblank 突入 NMI エッジのみ（advanceClock 由来）。
-/// ★arm NMI（$2000 書込由来の NmiPending）はここでは消費しない＝下の advanceInstruction が
-///   1 命令遅延で配送する。
+/// arm NMI（$2000 書込由来の NmiPending）はここでは消費しない＝下の advanceInstruction が
+/// 1 命令遅延で配送する。
 let private stepOnce (cpu: CpuState) (bus: Bus.BusState) : CpuState * Bus.BusState * bool =
     let before = cpu.Cycles
 
@@ -104,7 +104,7 @@ let private stepOnce (cpu: CpuState) (bus: Bus.BusState) : CpuState * Bus.BusSta
             { bus' with
                 Apu = Apu.tickCycles bus'.Apu cycles }
         // DMC がサンプルバイトを要求していれば Bus から読んで供給する。
-        // ★実機の 4 サイクル CPU 停止（DMA スチール）は省略＝honest gap（音の精度には十分）。
+        // 実機の 4 サイクル CPU 停止（DMA スチール）は省略＝honest gap（音の精度には十分）。
         let bus3 =
             if Apu.dmcNeedsByte bus''.Apu then
                 let addr = Apu.dmcAddress bus''.Apu
@@ -128,11 +128,11 @@ let private takeArmPending (bus: Bus.BusState) : Bus.BusState * bool =
     | _ -> bus, false
 
 /// 1 命令進める共通ルーチン。NMI 配送タイミングは:
-///   - vblank 突入 NMI（advanceClock 由来）= 命令直後に即配送。
-///   - arm NMI（$2000 で enable 時に VBL 立ち）= 「前命令で立った分」を今命令の後に配送（1 命令遅延）。
-///     ★blargg 04-nmi_control #11「immediate occurrence should be after NEXT instruction」に対応。
-///     実 6502 では $2000 書込が命令末サイクルで起きるため NMI 認識が 1 命令分遅れる（Core は
-///     WantNmi→LastNmi の 1 サイクル遅延で表現）。MiniNes は命令粒度ゆえ 1 命令遅延で近似する。
+/// - vblank 突入 NMI（advanceClock 由来）= 命令直後に即配送。
+/// - arm NMI（$2000 で enable 時に VBL 立ち）= 「前命令で立った分」を今命令の後に配送（1 命令遅延）。
+/// blargg 04-nmi_control #11「immediate occurrence should be after NEXT instruction」に対応。
+/// 実 6502 では $2000 書込が命令末サイクルで起きるため NMI 認識が 1 命令分遅れる（Core は
+/// WantNmi→LastNmi の 1 サイクル遅延で表現）。MiniNes は命令粒度ゆえ 1 命令遅延で近似する。
 /// 二重発火防止: vblank と arm が同時でも serviceNmi は 1 回に畳む（nmi の OR）。
 let private advanceInstruction (cpu: CpuState) (bus: Bus.BusState) : CpuState * Bus.BusState =
     // 前命令で arm された NMI を先に取り出す（今命令が新たに arm する分と混ざらないよう先にクリア）。
@@ -197,7 +197,7 @@ let drainAudio (m: Machine) : Machine * int16[] =
     samples
 
 /// PPU の FrameBuffer（ARGB uint32・256×240）。無ければ空配列。
-/// ★Fable フロントはこれを直接 canvas に blit する（renderToRgba 経由だと毎フレ確保で FPS 死）。
+/// Fable フロントはこれを直接 canvas に blit する（renderToRgba 経由だと毎フレ確保で FPS 死）。
 let frameBuffer (m: Machine) : uint32[] =
     match m.Bus.Ppu with
     | Some ppu -> ppu.FrameBuffer

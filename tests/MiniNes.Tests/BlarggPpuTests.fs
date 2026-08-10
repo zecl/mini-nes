@@ -8,9 +8,9 @@ let private romDir =
     Path.Combine(System.AppContext.BaseDirectory, "roms", "ppu")
 
 // ROM 群ごとに Core の実テストと 1:1 で一致する判定方式を使う（BlarggRunner のコメント参照）:
-//   - ppu_vbl_nmi 系   : BlarggRunner.run（$6000 2 段階・seenRunning 必須）
-//   - blargg_ppu_2005 系: BlarggRunner.runUntilHaltScreen（PC hang→画面 "$01"）
-//   - sprite_hit 系    : BlarggRunner.runUntilHang（PC hang→画面 "PASSED"）
+// - ppu_vbl_nmi 系   : BlarggRunner.run（$6000 2 段階・seenRunning 必須）
+// - blargg_ppu_2005 系: BlarggRunner.runUntilHaltScreen（PC hang→画面 "$01"）
+// - sprite_hit 系    : BlarggRunner.runUntilHang（PC hang→画面 "PASSED"）
 let private check (runner: string -> Result<unit, string>) (name: string) =
     match runner (Path.Combine(romDir, name)) with
     | Ok () -> ()
@@ -56,8 +56,8 @@ let ``sprite_hit 05.left_clip が PASS`` () = check BlarggRunner.runUntilHang "0
 [<Fact>]
 let ``sprite_hit 06.right_edge が PASS`` () = check BlarggRunner.runUntilHang "06.right_edge.nes"
 
-// ★07.screen_bottom は gap（下記）。sprite 0 hit の【空間】判定は Core と同一で正しいが、
-// 底辺スキャンラインでの hit の【ドット単位タイミング】を要求し、MiniNes の cycle 256 一括
+// 07.screen_bottom は gap（下記）。sprite 0 hit の空間判定は Core と同一で正しいが、
+// 底辺スキャンラインでの hit のドット単位タイミングを要求し、MiniNes の cycle 256 一括
 // 描画（範囲 A）では出せない＝gap 送り（acceptance ノート参照）。テストを書かない。
 
 [<Fact>]

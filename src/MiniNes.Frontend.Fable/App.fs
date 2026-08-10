@@ -2,22 +2,22 @@
 // MiniNes.Frontend.Fable — ブラウザ版（Fable: F# → JS）
 //
 // ■ 起動方法（このディレクトリ tutorial/src/MiniNes.Frontend.Fable で実行）
-//   初回のみ:  npm install
-//   開発サーバ: npm run dev
-//     → dotnet fable watch . -o build --run vite
-//       （F# を JS へ透過コンパイルしつつ Vite dev サーバが起動。
-//        ブラウザで http://localhost:5173/ を開く。F# 保存で再コンパイル）
-//   本番ビルド: npm run build
-//     → dotnet fable . -o build && vite build → dist/
+// 初回のみ:  npm install
+// 開発サーバ: npm run dev
+// → dotnet fable watch . -o build --run vite
+// （F# を JS へ透過コンパイルしつつ Vite dev サーバが起動。
+// ブラウザで http://localhost:5173/ を開く。F# 保存で再コンパイル）
+// 本番ビルド: npm run build
+// → dotnet fable . -o build && vite build → dist/
 //
 // ■ 前提
-//   - Node.js / npm（Vite 用）
-//   - dotnet ローカルツール Fable（.config/dotnet-tools.json 管理。
-//     リポジトリルートで `dotnet tool restore` すれば入る）
+// - Node.js / npm（Vite 用）
+// - dotnet ローカルツール Fable（.config/dotnet-tools.json 管理。
+// リポジトリルートで `dotnet tool restore` すれば入る）
 //
 // 描画ホットパス（お手本と同型）:
-//   FrameBuffer(ARGB uint32[]) → Uint32Array ビューへ 1 画素 1 書き → putImageData
-//   ★renderToRgba（byte[] 新規 + 4 倍ループ）は使わない（JS で FPS が落ちる）
+// FrameBuffer(ARGB uint32[]) → Uint32Array ビューへ 1 画素 1 書き → putImageData
+// renderToRgba（byte[] 新規 + 4 倍ループ）は使わない（JS で FPS が落ちる）
 // ============================================================================
 module MiniNes.Frontend.Fable.App
 

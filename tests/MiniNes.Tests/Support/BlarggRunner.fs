@@ -6,11 +6,11 @@ open MiniNes
 
 // blargg テスト ROM は結果の報告方式が世代ごとに違う。ROM 群ごとに Core の実テストと 1:1 で
 // 一致する判定方式を使う（推測でなく Core の実対応が正典）:
-//   - ppu_vbl_nmi 系   : $6000 に状態（0x80=実行中 / 完了時に結果コード・0=PASS）を書く 2 段階プロトコル。
-//   - sprite_hit 系    : $6000 を使わず、テスト名と "PASSED"/"FAILED" を【画面】に描いて無限ループへ落ちる。
-//   - blargg_ppu_2005 系: $6000 を使わず、result code "$01"（全通過）を【画面】に描いて無限ループへ落ちる。
-// ★偽 green 厳禁: default 値（未書込の $6000=0 / 空ネームテーブル）を絶対 Pass 扱いしない。
-//   $6000 系は seenRunning を必須にし、画面系は pass マーカーの【実在】を要求する。
+// - ppu_vbl_nmi 系   : $6000 に状態（0x80=実行中 / 完了時に結果コード・0=PASS）を書く 2 段階プロトコル。
+// - sprite_hit 系    : $6000 を使わず、テスト名と "PASSED"/"FAILED" を画面に描いて無限ループへ落ちる。
+// - blargg_ppu_2005 系: $6000 を使わず、result code "$01"（全通過）を画面に描いて無限ループへ落ちる。
+// 偽 green 厳禁: default 値（未書込の $6000=0 / 空ネームテーブル）を絶対 Pass 扱いしない。
+// $6000 系は seenRunning を必須にし、画面系は pass マーカーの実在を要求する。
 
 let private readByte (m: Machine.Machine) (addr: uint16) : byte =
     let v, _ = Bus.read m.Bus addr
@@ -27,7 +27,7 @@ let private readText (m: Machine.Machine) : string =
     sb.ToString()
 
 /// ROM を実行し PASS 判定する（$6000 2 段階プロトコル・ppu_vbl_nmi 系）。
-/// ★2 段階: (1) $6000=0x80 を一度観測（起動確認）→ (2) 0x80 から変化するまで待つ（完了）。
+/// 2 段階: (1) $6000=0x80 を一度観測（起動確認）→ (2) 0x80 から変化するまで待つ（完了）。
 /// 起動を観測できなければ PASS にしない（偽陽性防止）。
 let run (romPath: string) : Result<unit, string> =
     let rom = File.ReadAllBytes(romPath)
@@ -81,7 +81,7 @@ let private containsCI (screen: string) (word: string) =
     screen.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0
 
 /// sprite_hit 系: PC 自己ループ（完了）検出後に画面へ "PASSED" が出ることを確認する。
-/// ★sprite_hit は結果を $6000 でなく画面テキストで報告する（$6000 は未書込＝0 のまま）。
+/// sprite_hit は結果を $6000 でなく画面テキストで報告する（$6000 は未書込＝0 のまま）。
 /// 偽 green 防止: "PASSED" の実在を要求し、"FAILED"/"ERROR" があれば FAIL 扱い。
 let runUntilHang (romPath: string) : Result<unit, string> =
     let hangDetected, screen = runUntilHaltDecodeScreen romPath

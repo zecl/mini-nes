@@ -13,7 +13,7 @@ let private check (name: string) =
     | Ok () -> ()
     | Error msg -> failwith msg
 
-// ★8 本を仮に全部並べて実測 → PASS したものだけを curated として残す。
+// 8 本を仮に全部並べて実測 → PASS したものだけを curated として残す。
 // FAIL したものはテストから外し、受け入れノートの gap 表に理由（要求精度と MiniNes 粒度の差）を記録する。
 [<Fact>]
 let ``apu_test 1-len_ctr が PASS`` () = check "1-len_ctr.nes"

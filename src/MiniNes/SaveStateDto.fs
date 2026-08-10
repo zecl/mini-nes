@@ -5,7 +5,7 @@ open MiniNes.Input
 open MiniNes.Apu
 
 /// セーブステートの直列化専用 DTO。
-/// ★方針（模範解答 FsNes.Core.SaveStateDto と同思想・MiniNes 簡約）:
+/// 方針（模範解答 FsNes.Core.SaveStateDto と同思想・MiniNes 簡約）:
 /// - plain record はそのまま埋め込む（Cpu / Controller / APU 各 ch）
 /// - DU だけ平坦化（Mapper / NametableMirror → int）
 /// - FrameBuffer・APU PCM リングは載せない（出力専用）

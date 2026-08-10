@@ -7,7 +7,7 @@ namespace MiniNes.Apu
 /// Triangle / Noise は ch6-2、DMC は ch6-3 で追加する。
 module Apu =
 
-    // ★Bus.initial と同じく関数（unit -> ApuState）にする。値（let initial: ApuState）だと
+    // Bus.initial と同じく関数（unit -> ApuState）にする。値（let initial: ApuState）だと
     // PcmBuffer 配列が全参照で共有され、複数のエミュインスタンスが同じ音声メモリを踏み合う。
     // Ram / VRAM / PrgRam と同じく「大きなメモリ＝インスタンス独立の可変配列」を守るため、
     // 呼ぶたびに新しい PcmBuffer を確保する（不変設計の一貫）。

@@ -3,16 +3,16 @@
 // リングバッファに貯め、process() で音声レートに pop する。
 // （Vite の public/ ゆえ dist 直下にコピーされ addModule から参照できる）
 //
-// ★クッション制御（buffering / playing の 2 状態）:
+// クッション制御（buffering / playing の 2 状態）:
 // リング空スタートのまま即 consume すると、供給（rAF 毎 ~735 samples）と消費
 // （44.1kHz 連続）がレースしてバッファが常時 0 付近をうろつき、128-sample の
 // 無音穴が頻発する＝「ブーブー」チョップ雑音（SMB 聴感ゲートで実際に発症）。
 // native OpenAL 版で同型の穴を解決した実績の worklet 翻訳:
-//   - buffering: 無音を出しつつ HIGH まで貯める（warmup prefill＝空スタート回避）
-//   - playing:   pop して再生。枯渇（count=0）で buffering へ戻る
-//   - 2 閾値（枯渇 0 / 再開 HIGH）のバンド＝単一閾値の枯渇↔再開 thrash を防ぐ
-//   - 閾値判定は実リング充填 count 基準（「未再生分」だけを測る）
-//   - resume（autoplay 解除）はこの状態機械に一切触らない（main 側も同様）
+// - buffering: 無音を出しつつ HIGH まで貯める（warmup prefill＝空スタート回避）
+// - playing:   pop して再生。枯渇（count=0）で buffering へ戻る
+// - 2 閾値（枯渇 0 / 再開 HIGH）のバンド＝単一閾値の枯渇↔再開 thrash を防ぐ
+// - 閾値判定は実リング充填 count 基準（「未再生分」だけを測る）
+// - resume（autoplay 解除）はこの状態機械に一切触らない（main 側も同様）
 class PcmProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -29,7 +29,7 @@ class PcmProcessor extends AudioWorkletProcessor {
     // main へ実リング充填を報告する間引きカウンタ（8 quanta ≈ 23ms ごと）。
     // main はこの報告値が目標未満の rAF で NES を 1 フレーム追い足しする（Audio.fs 側）。
     this.tick = 0;
-    // ★短時間枯渇のホールド: 枯渇の瞬間に無音へ落とすと数 ms の不足でも毎回クリック/
+    // 短時間枯渇のホールド: 枯渇の瞬間に無音へ落とすと数 ms の不足でも毎回クリック/
     // ギャップになる（ぷちぷちの正体）。直前サンプル値を保持して埋めれば数 ms の不足は
     // 聴感上ほぼ消える。持続枯渇（HOLD_MAX ≈ 185ms＝タブ非表示等の実停止）だけ
     // buffering へ落として貯め直す。

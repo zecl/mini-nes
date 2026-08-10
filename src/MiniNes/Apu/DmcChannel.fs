@@ -8,7 +8,7 @@ namespace MiniNes.Apu
 /// これは Apu モジュールが BusState に依存しないため（循環回避）。
 /// 出典: https://www.nesdev.org/wiki/APU_DMC
 ///
-/// ★模範解答 Core の DmcChannel をそのまま逐語移植（Core は既に int・統一 write・setEnabled で
+/// 模範解答 Core の DmcChannel をそのまま逐語移植（Core は既に int・統一 write・setEnabled で
 /// 他チャンネルと同型のため、アダプタ変換は不要）。
 module DmcChannel =
 

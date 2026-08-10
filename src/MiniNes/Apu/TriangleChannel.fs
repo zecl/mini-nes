@@ -7,7 +7,7 @@ namespace MiniNes.Apu
 /// でなく **CPU サイクルごと**に進む（Pulse の 2 倍の分解能）。
 /// 出典: https://www.nesdev.org/wiki/APU_Triangle
 ///
-/// ★模範解答 Core の TriangleChannel をそのまま逐語移植（Core は既に int・統一 write・setEnabled
+/// 模範解答 Core の TriangleChannel をそのまま逐語移植（Core は既に int・統一 write・setEnabled
 /// で PulseChannel と同型のため、アダプタ変換は不要）。
 module TriangleChannel =
 

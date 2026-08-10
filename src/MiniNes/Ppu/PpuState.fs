@@ -2,7 +2,7 @@ namespace MiniNes.Ppu
 
 // PPU 内部レジスタと表示状態をまとめる不変 record。第1部の最小 PpuState を、
 // タイミング（Scanline/Cycle/FrameCount）・loopy（V/T/X/W）・OAM・FrameBuffer・BgLine へ拡張する。
-// ★小さな状態＝不変・大きなメモリ＝可変配列。Vram/Palette/Oam/FrameBuffer/BgLine は参照共有 in-place。
+// 小さな状態＝不変・大きなメモリ＝可変配列。Vram/Palette/Oam/FrameBuffer/BgLine は参照共有 in-place。
 [<NoComparison; NoEquality>]
 type PpuState =
     { // --- CPU 側レジスタ ---
