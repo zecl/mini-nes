@@ -1,0 +1,28 @@
+name: build-and-test
+
+on:
+  push:
+    branches: [main]
+    tags: ['ch*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: restore
+        run: dotnet restore MiniNes.slnx
+
+      - name: build
+        run: dotnet build MiniNes.slnx -c Release --no-restore
+
+      - name: test
+        run: dotnet test MiniNes.slnx -c Release --no-build
