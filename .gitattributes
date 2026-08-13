@@ -1,0 +1,30 @@
+# Normalize all text files to LF in the repo; checkout as-is on Windows
+* text=auto eol=lf
+
+# F# / .NET
+*.fs    text eol=lf
+*.fsproj text eol=lf
+*.props  text eol=lf
+*.slnx   text eol=lf
+
+# Config / docs
+*.md   text eol=lf
+*.json text eol=lf
+*.yml  text eol=lf
+*.txt  text eol=lf
+.gitignore text eol=lf
+.gitkeep   text eol=lf
+
+# Scripts — keep native line endings
+*.sh  text eol=lf
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binaries — no conversion
+*.png binary
+*.jpg binary
+*.gif binary
+*.ico binary
+*.dll binary
+*.exe binary
