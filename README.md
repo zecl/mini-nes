@@ -4,8 +4,7 @@
 空プロジェクトから写経して積み上げ、最終的に **画面が出て・遊べて・音が鳴る** ところまで到達します。
 
 - 解説記事: https://zecl.dev/projects/mini-nes/
-  （読む順は記事側の `README.md` が単一の正）
-
+  
 > **記事中のパスの読み替え**
 > 記事は `tutorial/src/MiniNes/Bus.fs` のように書いてありますが、このリポジトリは
 > `tutorial/` の中身をルートに置いています。**先頭の `tutorial/` を外して**読んでください。
@@ -116,6 +115,16 @@ npm run dev
 ```
 
 操作: **Shift+S = セーブ / Shift+L = ロード**（localStorage・ROM 名ごと 1 枠）
+
+## ブラウザデモ（Fable）
+
+```bash
+cd src/MiniNes.Frontend.Fable
+npm install
+npm run build
+```
+
+成果物は `dist/`。
 
 ## スコープと注意
 

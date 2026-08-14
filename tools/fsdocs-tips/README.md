@@ -6,22 +6,25 @@
 
 ## 使い方
 
+原稿は mini-nes の中に無い。呼ぶ側が `--book` と `--out` を渡す。
+
 ```bash
-# 教材の全章（既定）
-dotnet run --project tools/fsdocs-tips -c Release
-
-# 章を指定
-dotnet run --project tools/fsdocs-tips -c Release -- 02-cpu 03-ppu
-
-# 実物の形を見る（1 フェンスだけ HTML を出す）
-dotnet run --project tools/fsdocs-tips -c Release -- --sample
+dotnet run --project tools/fsdocs-tips -c Release -- \
+  --book /path/to/content/projects/mini-nes/ja \
+  --book /path/to/content/projects/mini-nes/en \
+  --out  .fsdocs-tips/tips.json
 ```
 
-出力は `docs/site/.fsdocs-tips/tips.json`。gitignore 済みでコミットしない。
-`docs/site` の `prebuild` / `predev` から `scripts/fsdocs-tips.mjs` 経由で回る。
+サイト側のリポジトリからの呼び出し:
 
-`FSDOCS_TIPS=off` で焼かない。JSON が無ければ remark は何もしないので `fsharp` は expressive-code の
-ままになり、.NET が無い環境でもサイトは建つ。
+```powershell
+dotnet run --project vendor/mini-nes/tools/fsdocs-tips -c Release -- `
+  --book content/projects/mini-nes/ja `
+  --book content/projects/mini-nes/en `
+  --out  vendor/mini-nes/.fsdocs-tips/tips.json
+```
+
+章を絞るときは `--out` のあとに章ディレクトリ名を置く。`--sample` は 1 フェンスだけ HTML を出す。
 
 ## 加工の順序
 
