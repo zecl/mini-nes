@@ -24,20 +24,21 @@ let private repoRootOf () =
 let main argv =
     Console.OutputEncoding <- Encoding.UTF8
 
-    let root = repoRootOf ()
-    let bookRoot = Path.Combine(root, "docs", "book", "ja")
-    let asmDir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location)
-    let miniNes = Path.Combine(asmDir, "MiniNes.dll")
-    let fsharpCore = Path.Combine(asmDir, "FSharp.Core.dll")
+    let parsed =
+        match Args.parse argv with
+        | Error e ->
+            eprintfn "%s" e
+            exit 2
+        | Ok a -> a
 
-    if not (File.Exists miniNes) then
-        eprintfn "MiniNes.dll がありません: %s" miniNes
-        exit 1
+    for bookRoot in parsed.BookRoots do
+        if not (Directory.Exists bookRoot) then
+            eprintfn "--book のディレクトリがありません: %s" bookRoot
+            exit 2
 
     let chapters =
-        match argv |> Array.filter (fun a -> not (a.StartsWith("--"))) with
-        // 引数なしは教材の全章。09-epilogue / 99-appendix に fsharp フェンスは無いので入っていない。
-        | [||] ->
+        match parsed.Chapters with
+        | [] ->
             [ "02-cpu"
               "01-hello-world"
               "03-ppu"
@@ -47,9 +48,18 @@ let main argv =
               "00-overview"
               "06-apu"
               "08-fable" ]
-        | xs -> List.ofArray xs
+        | xs -> xs
 
-    let outPath = Path.Combine(root, "docs", "site", ".fsdocs-tips", "tips.json")
+    let outPath = parsed.OutPath
+    let asmDir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location)
+    let miniNes = Path.Combine(asmDir, "MiniNes.dll")
+    let fsharpCore = Path.Combine(asmDir, "FSharp.Core.dll")
+
+    if not (File.Exists miniNes) then
+        eprintfn "MiniNes.dll がありません: %s" miniNes
+        exit 1
+
+    let root = repoRootOf ()
 
     // 前置きは DLL から作る。手で並べると教材のモジュールが増えたときに追随しない
     Bake.maximalPrelude <- maximalOpens miniNes
@@ -102,7 +112,8 @@ let main argv =
     | None -> ()
 
     let fences =
-        extractFences bookRoot
+        parsed.BookRoots
+        |> List.collect extractFences
         |> List.filter (fun f -> chapters |> List.contains f.Chapter)
 
     printfn "fsdocs-tips … 章: %s ／ フェンス: %d" (String.Join(", ", chapters)) (List.length fences)
@@ -115,7 +126,7 @@ let main argv =
          else
              "使えない（全部 焼き直す）")
 
-    if argv |> Array.contains "--sample" then
+    if parsed.Sample then
         let f = fences |> List.head
         let baked, tips = bakeFence options DefaultTipMaxLines HashDigits f.Chapter f.Code
         printfn "\n=== %s:%d ===" f.File f.StartLine
@@ -213,5 +224,11 @@ let main argv =
 
     printfn "エラーを含むフェンス: %d / %d" errored (List.length fences)
     printfn "所要: %.1f 秒" sw.Elapsed.TotalSeconds
-    printfn "出力: %s（%.0f KB）" (Path.GetRelativePath(root, outPath)) (float (FileInfo(outPath).Length) / 1024.0)
+    let outDisplay =
+        if Path.IsPathRooted outPath then
+            outPath
+        else
+            Path.GetRelativePath(root, Path.GetFullPath outPath)
+
+    printfn "出力: %s（%.0f KB）" outDisplay (float (FileInfo(outPath).Length) / 1024.0)
     0
