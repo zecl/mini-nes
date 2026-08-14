@@ -2,4 +2,6 @@
   <Project Path="src/MiniNes/MiniNes.fsproj" />
   <Project Path="src/MiniNes.Frontend/MiniNes.Frontend.fsproj" />
   <Project Path="tests/MiniNes.Tests/MiniNes.Tests.fsproj" />
+  <Project Path="tools/fsdocs-tips/Tips.fsproj" />
+  <Project Path="tools/fsformatting-probe/Probe.fsproj" />
 </Solution>
