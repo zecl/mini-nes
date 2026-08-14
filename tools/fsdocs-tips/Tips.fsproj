@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>fsdocs-tips</AssemblyName>
+    <!-- 焼く対象が教材の断片なので、リポジトリ既定の「警告をエラー扱い」をここで落とす。 -->
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <NoWarn>$(NoWarn);FS0025;FS0049;FS3261;NU1608</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- フェンスの取り出しと前置きと切り方は probe と共有する。コピーすると切り方が 2 か所に
+         分かれて黙ってずれ、切り方は fingerprint に入るので焼き直しの判断までずれる。 -->
+    <Compile Include="../fsformatting-probe/Lib.fs" Link="Probe.Lib.fs" />
+    <Compile Include="Args.fs" />
+    <Compile Include="Bake.fs" />
+    <Compile Include="Main.fs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 型チェックの参照先は MiniNes であって FsNes.Core ではない。間違えると焼いたものが丸ごと
+         外れる。ProjectReference なので bin に MiniNes.dll が並び、パスを手で書かずに済む。 -->
+    <ProjectReference Include="../../src/MiniNes/MiniNes.fsproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="FSharp.Formatting" Version="22.1.0" />
+  </ItemGroup>
+
+  <!-- FsUnit / xunit を PackageReference しない。テストパッケージが Microsoft.Testing.Platform を
+       連れてきて入口を自動生成し、FS0433 でビルドが落ちる。テスト参照のフェンスは型なしで出す。 -->
+</Project>
