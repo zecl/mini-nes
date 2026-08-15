@@ -5,11 +5,6 @@
 
 - 解説記事: https://zecl.dev/projects/mini-nes/
   
-> **記事中のパスの読み替え**
-> 記事は `tutorial/src/MiniNes/Bus.fs` のように書いてありますが、このリポジトリは
-> `tutorial/` の中身をルートに置いています。**先頭の `tutorial/` を外して**読んでください。
-> 例: 記事の `tutorial/tests/MiniNes.Tests` → このリポジトリの `tests/MiniNes.Tests`
-
 ## 章タグで答え合わせする
 
 各章の到達点に **`ch1-1` 〜 `ch8-2` のタグ**が打ってあります。詰まったらその章の完成状態へ飛べます。
