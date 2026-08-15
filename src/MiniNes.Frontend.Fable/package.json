@@ -2,7 +2,7 @@
   "type": "module",
   "scripts": {
     "dev": "dotnet fable watch . -o build --run vite",
-    "build": "dotnet fable . -o build && vite build"
+    "build": "dotnet fable . -o build && vite build && vite build --mode en"
   },
   "devDependencies": {
     "vite": "^5"
