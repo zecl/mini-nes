@@ -26,3 +26,18 @@ jobs:
 
       - name: test
         run: dotnet test MiniNes.slnx -c Release --no-build
+
+  demo-content:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      # デモ本文の ja / en がズレていないかを見る。
+      # 依存ゼロなので npm ci は要らない。
+      # 何を見て何を見ないかはスクリプトの冒頭コメント。
+      - name: Check demo content (ja / en)
+        run: node scripts/check-demo-content.mjs
