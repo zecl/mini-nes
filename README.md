@@ -7,16 +7,16 @@
 
 - 解説記事: https://zecl.dev/projects/mini-nes/
   
-## 章タグで答え合わせする
+## 記事タグで答え合わせする
 
-各章の到達点に **`ch1-1` 〜 `ch8-2` のタグ**が打ってあります。詰まったらその章の完成状態へ飛べます。
+各記事の到達点に **`ch1-1` 〜 `ch8-2` のタグ**が打ってあります。詰まったらその記事の完成状態へ飛べます。
 
 ```bash
 git checkout ch6-3    # 6-3「DMC と本物の採点」を書き終えた時点
 git checkout main     # 最新へ戻る
 ```
 
-| 部 | タグ | 章 |
+| 章 | タグ | 記事 |
 |---|---|---|
 | 1 Hello, World! | `ch1-1` `ch1-2` `ch1-3` `ch1-4` `ch1-5` | CPU 骨格 / 最小命令 / iNES・NROM / PPU 最小 / 結線して Hello, World! |
 | 2 CPU | `ch2-1` … `ch2-8` | 構造化 / 全アドレッシング / LD・ST・転送 / 演算 / シフト / 分岐 / スタック・割込 / nestest |
@@ -27,7 +27,7 @@ git checkout main     # 最新へ戻る
 | 7 どこでもセーブ | `ch7-1` `ch7-2` | スナップショット / Frontend 組み込み |
 | 8 ブラウザ（Fable） | `ch8-1` `ch8-2` | ブラウザで遊ぶ / ブラウザでも続きから |
 
-`git log --oneline` がそのまま章の並びになっています。
+`git log --oneline` がそのまま記事の並びになっています。
 
 ## 構成
 
@@ -42,8 +42,8 @@ src/MiniNes/                  エミュレータ本体（ライブラリ）
   SaveState.fs SaveStateDto.fs    どこでもセーブ
 src/MiniNes.Frontend/         Silk.NET のデスクトップフロントエンド（60fps・OpenAL）
 src/MiniNes.Frontend.Fable/   Fable(F#→JS) のブラウザフロントエンド（canvas・Web Audio）
-tests/MiniNes.Tests/          xUnit + FsUnit（nestest / blargg curated / apu_test を含む）
-roms/                         自作 ROM とテスト ROM（出自は roms/README.md）
+tests/MiniNes.Tests/          xUnit + FsUnit（nestest / blargg / apu_test は ROM を入れたときだけ走る）
+roms/                         自作 ROM のみ。第三者のテスト ROM は各自で入れる（roms/README.md）
 run-minines.fsx               Hello World を PNG 出力する最小ランナー
 run-input-demo.fsx            入力デモ ROM のヘッドレス検証
 run-uxrom-demo.fsx            UxROM バンク切替デモのヘッドレス検証
@@ -56,6 +56,9 @@ check-openal.fsx              OpenAL が使えるかの確認
 ```bash
 dotnet test          # 152 テスト緑
 ```
+
+第三者のテスト ROM（nestest・blargg）を入れていない場合、それを使うテストは**黙ってスキップ**します。
+件数は変わらないので、緑になっても検証が走ったとは限りません。入れ方は `roms/README.md`。
 
 ## Hello, World! を PNG に出す
 
@@ -127,4 +130,6 @@ npm run build
 
 - 対応マッパーは NROM(0) / UxROM(2) のみ。
 - PPU は blargg の curated サブセットまで。範囲外は記事側で理由つきに残しています。
-- ライセンスは `LICENSE` を参照。`roms/` に置いたテスト ROM の出自は `roms/README.md` にあります。
+- ライセンスは `LICENSE` を参照。
+- **第三者のテスト ROM（nestest・blargg）は同梱していません。** 再配布してよいという明確な根拠を
+  確認できなかったためです。入れ方は `roms/README.md` に書いてあります。
