@@ -34,57 +34,60 @@ ld65 -C hello.cfg hello.o -o hello.nes
 
 `hello.nes`（40976 バイト）が生成される。
 
-## nestest（第2部 CPU 検証用・出典明記で同梱）
+## 第三者のテスト ROM は同梱していません
 
-`nestest.nes` / `nestest.log` は 6502 CPU の定番検証 ROM とその実行ログ（golden trace）。
-第2部で MiniNes の CPU を公式命令の範囲で 1 行ずつ突合し、バイト一致を機械検証するために使う。
+`nestest` と blargg のテスト ROM は、**再配布してよいという明確な根拠を確認できなかったため、
+このリポジトリには置いていません。** 使うときは各自でダウンロードしてください。
 
-- 作者: Kevin Horton（nestest）
-- 出典: [christopherpow/nes-test-roms](https://github.com/christopherpow/nes-test-roms)（`other/nestest.nes` / `other/nestest.log`）
-- テスト用途で広く再配布されている定番 ROM。本教材では読者が段階タグを checkout してそのまま
-  テストを緑にできるよう、出典明記のうえ fixture として同梱する。
+置き場所が揃っていれば、テストはそのまま緑になります。**置いていない場合、その ROM を使う
+テストは黙ってスキップします**（失敗にはなりません）。
 
-注記（メンテナ向け）: 元のエミュレータは方針として第三者 ROM を commit せず CI で DL するが、
-tutorial は写経体験を優先し同梱する（意図的な分岐）。tutorial を公開リポへ切り出す段階で、
-再配布可否と出典表記を再確認する。
+すべて [christopherpow/nes-test-roms](https://github.com/christopherpow/nes-test-roms) から取れます。
 
-## blargg PPU テスト（第3部 PPU 検証用・`ppu/` 配下・出典明記で同梱）
+```bash
+git clone --depth 1 https://github.com/christopherpow/nes-test-roms.git /tmp/nes-test-roms
+```
 
-`ppu/*.nes` は第3部（ch3-8）の受け入れゲート＝MiniNes で実際にパスさせる curated サブセット。
-「範囲 A（スキャンライン粒度＋命令境界
-サイクル・NMI レース補正無し）で正当に PASS する」ことを実測確認した 14 本のみを同梱する。
+### nestest（第2部 CPU 検証用）
 
-- 作者: Shay Green（blargg）
-- 出典: [christopherpow/nes-test-roms](https://github.com/christopherpow/nes-test-roms)
-  （`blargg_ppu_tests_2005.09.15b/` ・ `ppu_vbl_nmi/rom_singles/` ・ `sprite_hit_tests_2005.10.05/`）
-- テスト用途で広く再配布されている定番 ROM。読者が段階タグ（ch3-8）を checkout してそのまま
-  `dotnet test` を緑にできるよう、出典明記のうえ fixture として同梱する。
+6502 CPU の定番検証 ROM と、その実行ログ（golden trace）。第2部で MiniNes の CPU を
+公式命令の範囲で 1 行ずつ突合し、バイト一致を機械検証するために使います。作者は Kevin Horton。
 
-同梱 14 本（全て NROM / mapper 0）:
-- `blargg_ppu_tests_2005`（画面 result code "$01" 判定）: `palette_ram.nes` / `vram_access.nes` / `sprite_ram.nes`
-- `ppu_vbl_nmi`（$6000 プロトコル判定）: `01-vbl_basics.nes` / `04-nmi_control.nes` / `09-even_odd_frames.nes`
-- `sprite_hit_tests`（画面 "PASSED" 判定）: `01.basics` / `02.alignment` / `03.corners` / `04.flip` /
-  `05.left_clip` / `06.right_edge` / `08.double_height` / `11.edge_timing`
+```bash
+cp /tmp/nes-test-roms/other/nestest.nes roms/
+cp /tmp/nes-test-roms/other/nestest.log roms/
+```
 
-範囲外（ドット単位 hit タイミング等で範囲 A では通せない）は**同梱しない**（gap 一覧は上記 acceptance ノート参照）:
+### blargg PPU テスト（第3部 PPU 検証用・`ppu/` 配下）
+
+第3部（ch3-8）の受け入れゲート。MiniNes が「範囲 A（スキャンライン粒度＋命令境界サイクル・
+NMI レース補正なし）で正当に PASS する」ことを実測確認した 14 本だけを使います。作者は Shay Green（blargg）。
+
+```bash
+cd /tmp/nes-test-roms
+cp blargg_ppu_tests_2005.09.15b/{palette_ram,vram_access,sprite_ram}.nes    <mini-nes>/roms/ppu/
+cp ppu_vbl_nmi/rom_singles/{01-vbl_basics,04-nmi_control,09-even_odd_frames}.nes <mini-nes>/roms/ppu/
+cp sprite_hit_tests_2005.10.05/{01.basics,02.alignment,03.corners,04.flip}.nes   <mini-nes>/roms/ppu/
+cp sprite_hit_tests_2005.10.05/{05.left_clip,06.right_edge,08.double_height,11.edge_timing}.nes <mini-nes>/roms/ppu/
+```
+
+範囲外（ドット単位の hit タイミング等で範囲 A では通せない）は使いません ——
 sprite_hit `07.screen_bottom` / `09.timing_basics` / `10.timing_order` ほか。
 
-## blargg APU テスト（第6部 APU 検証用・`apu/` 配下・出典明記で同梱）
+### blargg APU テスト（第6部 APU 検証用・`apu/` 配下）
 
-`apu/*.nes` は第6部（ch6-3）の受け入れゲート＝blargg の apu_test（$6000 テキストプロトコル）を
-MiniNes で実際にパスさせる curated サブセット。実測確認したとおり **8 本すべて PASS**（MiniNes は APU を命令の縫い目でまとめて進めるが、内部で
-1 サイクルずつ tick するため APU サイクル精度を保ち、jitter / len_timing / irq_flag_timing も通る）
-＝gap ゼロで 8 本すべて同梱する。
+第6部（ch6-3）の受け入れゲート。blargg の apu_test（$6000 テキストプロトコル）8 本で、
+実測どおり **8 本すべて PASS** します（MiniNes は APU を命令の縫い目でまとめて進めますが、
+内部で 1 サイクルずつ tick するため APU サイクル精度を保ち、jitter / len_timing /
+irq_flag_timing も通ります）。作者は Shay Green（blargg）。
 
-- 作者: Shay Green（blargg）
-- 出典: [christopherpow/nes-test-roms](https://github.com/christopherpow/nes-test-roms)
-  （`apu_test/rom_singles/` ・ blargg_apu_2005.07.30）
-- テスト用途で広く再配布されている定番 ROM。読者が段階タグ（ch6-3）を checkout してそのまま
-  `dotnet test` を緑にできるよう、出典明記のうえ fixture として同梱する。
+```bash
+cp /tmp/nes-test-roms/apu_test/rom_singles/*.nes <mini-nes>/roms/apu/
+```
 
-同梱 8 本（全て NROM / mapper 0）:
-- `1-len_ctr` / `2-len_table` / `3-irq_flag` / `4-jitter` / `5-len_timing` /
-  `6-irq_flag_timing` / `7-dmc_basics` / `8-dmc_rates`
+`1-len_ctr` / `2-len_table` / `3-irq_flag` / `4-jitter` / `5-len_timing` /
+`6-irq_flag_timing` / `7-dmc_basics` / `8-dmc_rates` の 8 本（すべて NROM / mapper 0）。
+
 
 ## UxROM バンク切替デモ ROM（第4部・自作・同梱可）
 

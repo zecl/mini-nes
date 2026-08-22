@@ -12,9 +12,14 @@ let private romDir =
 // - blargg_ppu_2005 系: BlarggRunner.runUntilHaltScreen（PC hang→画面 "$01"）
 // - sprite_hit 系    : BlarggRunner.runUntilHang（PC hang→画面 "PASSED"）
 let private check (runner: string -> Result<unit, string>) (name: string) =
-    match runner (Path.Combine(romDir, name)) with
-    | Ok () -> ()
-    | Error msg -> failwith msg
+    let path = Path.Combine(romDir, name)
+    // 第三者 ROM は同梱していない（roms/README.md）。置いていなければスキップする
+    if not (File.Exists path) then
+        ()
+    else
+        match runner path with
+        | Ok () -> ()
+        | Error msg -> failwith msg
 
 // ── blargg_ppu_tests_2005（画面 result code "$01"）──
 [<Fact>]

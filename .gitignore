@@ -64,3 +64,9 @@ minines-hello.png
 # 焼いた型情報（生成物）
 .fsdocs-tips/
 tests/FsdocsTips.Fixtures/tips.json
+
+# 第三者のテスト ROM は同梱しない（roms/README.md）。うっかり commit しないよう無視する
+/roms/nestest.nes
+/roms/nestest.log
+/roms/apu/*.nes
+/roms/ppu/*.nes

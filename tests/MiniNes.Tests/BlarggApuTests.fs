@@ -9,9 +9,14 @@ let private romDir =
 
 // apu_test は $6000 2 段階プロトコル（seenRunning 必須）ゆえ BlarggRunner.run を使う。
 let private check (name: string) =
-    match BlarggRunner.run (Path.Combine(romDir, name)) with
-    | Ok () -> ()
-    | Error msg -> failwith msg
+    let path = Path.Combine(romDir, name)
+    // 第三者 ROM は同梱していない（roms/README.md）。置いていなければスキップする
+    if not (File.Exists path) then
+        ()
+    else
+        match BlarggRunner.run path with
+        | Ok () -> ()
+        | Error msg -> failwith msg
 
 // 8 本を仮に全部並べて実測 → PASS したものだけを curated として残す。
 // FAIL したものはテストから外し、受け入れノートの gap 表に理由（要求精度と MiniNes 粒度の差）を記録する。

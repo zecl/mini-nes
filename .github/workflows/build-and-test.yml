@@ -18,6 +18,20 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      # 第三者のテスト ROM は同梱していない（roms/README.md）。置かないとテストは
+      # 黙ってスキップするので、CI では毎回取ってくる。
+      # build より前に置くこと —— テストの fsproj が roms/ppu/*.nes をビルド時にコピーする。
+      - name: fetch test ROMs
+        run: |
+          git clone --depth 1 https://github.com/christopherpow/nes-test-roms.git /tmp/nes-test-roms
+          mkdir -p roms/ppu roms/apu
+          cp /tmp/nes-test-roms/other/nestest.nes roms/
+          cp /tmp/nes-test-roms/other/nestest.log roms/
+          cp /tmp/nes-test-roms/blargg_ppu_tests_2005.09.15b/{palette_ram,vram_access,sprite_ram}.nes roms/ppu/
+          cp /tmp/nes-test-roms/ppu_vbl_nmi/rom_singles/{01-vbl_basics,04-nmi_control,09-even_odd_frames}.nes roms/ppu/
+          cp /tmp/nes-test-roms/sprite_hit_tests_2005.10.05/{01.basics,02.alignment,03.corners,04.flip,05.left_clip,06.right_edge,08.double_height,11.edge_timing}.nes roms/ppu/
+          cp /tmp/nes-test-roms/apu_test/rom_singles/*.nes roms/apu/
+
       - name: restore
         run: dotnet restore MiniNes.slnx
 
