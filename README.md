@@ -1,3 +1,5 @@
+[![build-and-test](https://github.com/zecl/mini-nes/actions/workflows/build-and-test.yml/badge.svg)](https://github.com/zecl/mini-nes/actions/workflows/build-and-test.yml)
+
 # MiniNes — F# で作る NES エミュレータ（教材用リポジトリ）
 
 ハンズオンシリーズ **「F# で作る NES エミュレータ」** の完成コード置き場です。
