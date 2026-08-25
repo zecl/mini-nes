@@ -49,6 +49,7 @@
     <Compile Include="Cpu/Interrupt.fs" />
     <Compile Include="Machine.fs" />
     <Compile Include="SaveStateDto.fs" />
+    <Compile Include="SaveError.fs" />
     <Compile Include="SaveState.fs" />
   </ItemGroup>
 

@@ -1,6 +1,8 @@
 <Solution>
   <Project Path="src/MiniNes/MiniNes.fsproj" />
   <Project Path="src/MiniNes.Frontend/MiniNes.Frontend.fsproj" />
+  <!-- Fable のフロント。CI は slnx をビルドするので、ここに無いと App.fs が一度も型検査されない。 -->
+  <Project Path="src/MiniNes.Frontend.Fable/MiniNes.Frontend.Fable.fsproj" />
   <Project Path="tests/MiniNes.Tests/MiniNes.Tests.fsproj" />
   <Project Path="tests/FsdocsTips.Tests/FsdocsTips.Tests.fsproj" />
   <Project Path="tools/fsdocs-tips/Tips.fsproj" />

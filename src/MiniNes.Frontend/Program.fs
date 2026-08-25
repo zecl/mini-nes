@@ -30,10 +30,21 @@ let private savesDir () =
         )
     | v -> v
 
+/// SaveError をコンソールに出す字にする。このフロントは日本語だけ。
+/// ワイルドカードを書かないこと。ケースを足してここを直し忘れると FS0025 で止まる。
+let private saveErrorText (e: SaveError) : string =
+    match e with
+    | RomNotLoaded -> "ROM がロードされていません（Cart が無い）"
+    | PpuNotInitialized -> "PPU が初期化されていません"
+    | RomMismatch -> "セーブの ROM が現在ロード中の ROM と一致しません（別 ROM のセーブは適用できません）"
+    | FormatVersionMismatch(actual, expected) -> sprintf "セーブフォーマット版が不一致: %d（期待 %d）" actual expected
+    | UnsupportedMapperKind kind -> sprintf "未対応の Mapper Kind: %d" kind
+    | DeserializeFailed reason -> sprintf "セーブデータのデシリアライズに失敗: %s" reason
+
 /// 現在の状態をスロットへ保存。失敗しても Machine は触らない（Silk saveSlot 同型）。
 let private saveSlot (romName: string) (m: Machine) : unit =
     match SaveState.toDto m with
-    | Error e -> eprintfn "SAVE FAILED: %s" e
+    | Error e -> eprintfn "SAVE FAILED: %s" (saveErrorText e)
     | Ok dto ->
         try
             let dir = savesDir ()
@@ -55,12 +66,12 @@ let private loadSlot (romName: string) (m: Machine) : Machine =
     else
         match SaveState.deserialize (File.ReadAllBytes path) with
         | Error e ->
-            eprintfn "LOAD FAILED: %s" e
+            eprintfn "LOAD FAILED: %s" (saveErrorText e)
             m
         | Ok dto ->
             match SaveState.applyDto m dto with
             | Error e ->
-                eprintfn "LOAD FAILED: %s" e
+                eprintfn "LOAD FAILED: %s" (saveErrorText e)
                 m
             | Ok m' ->
                 eprintfn "LOADED SLOT 1 <- %s" path

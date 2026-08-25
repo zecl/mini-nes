@@ -21,8 +21,9 @@
 // 見ていないもの:
 //   訳の質。ja を書き換えて en が古いまま（構造が変わらない書き換え）。
 //   22 行なので、そこは目視で足りる。
-//   **MiniNes/SaveState.fs が返す Error の字**（日本語）。App.fs は理由として
-//   そのまま出すので、**英語版でも理由の部分だけ日本語で出る。** コア側の話。
+//   ex.Message（localStorage / atob がブラウザの言語で出す字）。訳しようがない。
+//   SaveState.fs の Error は SaveError の DU になったので、ここは見なくてよくなった
+//   —— ケースを足して App.fs を直し忘れると FS0025 でビルドが止まる。
 //
 // なぜ md-translate を持ってこないか:
 //   body.md は生 HTML で 22 行、訳す文字列は 10 個程度。md-translate は
@@ -231,8 +232,8 @@ if (rc === 0) {
   console.log('    訳の質');
   console.log('    ja を書き換えて en が古いまま（構造が変わらない書き換え）');
   console.log('       → 22 行なので目視で足ります');
-  console.log('    MiniNes/SaveState.fs の Error の字（日本語）');
-  console.log('       → 英語版でも「ロード失敗: 〜」の理由の部分だけ日本語で出ます');
+  console.log('    ex.Message（localStorage / atob がブラウザの言語で出す字）');
+  console.log('       → 訳しようがないので、英語版でもそこだけ元の言語で出ます');
 }
 
 process.exit(rc);
