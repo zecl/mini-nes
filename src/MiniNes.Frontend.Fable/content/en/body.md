@@ -3,9 +3,9 @@
 <canvas id="screen" width="256" height="240"></canvas>
 <div class="actions">
 <input type="file" id="rom" accept=".nes" />
-<label for="rom" class="btn">Open ROM (.nes)</label>
-<button type="button" id="save" class="btn">Save</button>
-<button type="button" id="load" class="btn">Load</button>
+<label for="rom" class="btn"><svg class="btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10"/><path d="M8 9l4 4 4-4"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg><span class="btn__label">Open ROM (.nes)</span></label>
+<button type="button" id="save" class="btn"><svg class="btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7V3"/><path d="M8 13h8v8H8z"/></svg><span class="btn__label">Save</span></button>
+<button type="button" id="load" class="btn"><svg class="btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4v5h5"/></svg><span class="btn__label">Load</span></button>
 </div>
 <div id="status"></div>
 <div class="keys">

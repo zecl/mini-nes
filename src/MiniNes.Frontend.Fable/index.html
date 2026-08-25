@@ -5,13 +5,33 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>MiniNes — browser (Fable)</title>
     <style>
+      /* **色はサイトと同じ色相から派生させる。**
+         サイト側は --book-hue（既定 280）1 本から oklch で全部を作っていて、
+         読者がテーマカラーを変えるとページ全体が回る。デモだけ固定色だと、そこで途切れる。
+         このデモは Home に iframe で埋まるので、途切れると同じ画面の中で色がぶつかる。
+
+         **元のエミュレータのデモと同じ名前・同じ L と C を使う。**
+         2 つのデモが兄弟に見えるのはここが揃っているためで、片方だけ動かすと崩れる。
+
+         **画面の黒はここに入れない。** canvas の背景は NES が出す絵の下地で、
+         色相に追随させると「紫のテレビ」になる。 */
+      :root {
+        --book-hue: 280;
+        --bg: oklch(0.16 0.014 var(--book-hue));
+        --panel: oklch(0.23 0.015 var(--book-hue));
+        --edge: oklch(0.32 0.028 var(--book-hue));
+        --text: oklch(0.98 0.005 var(--book-hue));
+        --muted: oklch(0.62 0.02 var(--book-hue));
+        --accent: oklch(0.7 0.14 var(--book-hue));
+        --accent2: oklch(0.82 0.1 var(--book-hue));
+      }
       html, body {
         margin: 0;
       }
       body {
         min-height: 100vh;
-        background: #0b0b0e;
-        color: #e8e8ec;
+        background: radial-gradient(1200px 700px at 50% -10%, #1a1a22 0%, var(--bg) 60%);
+        color: var(--text);
         font-family: system-ui, sans-serif;
         display: flex;
         flex-direction: column;
@@ -20,46 +40,64 @@
         box-sizing: border-box;
       }
       h1 { margin: 0 0 8px; font-size: 1.6rem; letter-spacing: 0.08em; }
-      .tag { color: #9aa0a6; font-size: 0.85rem; margin-bottom: 16px; }
+      .tag { color: var(--muted); font-size: 0.85rem; margin-bottom: 16px; }
       canvas {
         display: block;
         image-rendering: pixelated;
         width: 512px;
         max-width: calc(100vw - 48px);
         aspect-ratio: 256 / 240;
+        /* **ここだけ固定。** NES が出す絵の下地なので、色相に追随させない */
         background: #000;
-        border: 1px solid #333;
+        border: 1px solid var(--edge);
         border-radius: 6px;
       }
       .actions { margin: 16px 0; display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
       #rom { display: none; }
       .btn {
-        border: 1px solid #444;
-        background: #1a1a22;
-        color: #e8e8ec;
+        border: 1px solid var(--edge);
+        background: var(--panel);
+        color: var(--text);
+        /* 字だけなら padding で揃っていたが、svg は行の外に居るので flex が要る */
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
         padding: 8px 14px;
         border-radius: 8px;
         cursor: pointer;
         font: inherit;
       }
-      .btn:hover { border-color: #e60012; }
-      #status { color: #9aa0a6; font-size: 0.85rem; min-height: 1.2em; }
-      .keys { color: #9aa0a6; font-size: 0.8rem; margin-top: 12px; line-height: 1.6; text-align: center; }
+      .btn:hover { border-color: var(--accent); }
+      .btn__icon {
+        width: 16px;
+        height: 16px;
+        flex: 0 0 auto;
+        /* 線画で持つ。currentColor なので、字の色が変われば線も一緒に変わる */
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        color: var(--accent);
+      }
+      .btn:hover .btn__icon { color: var(--accent2); }
+      #status { color: var(--muted); font-size: 0.85rem; min-height: 1.2em; }
+      .keys { color: var(--muted); font-size: 0.8rem; margin-top: 12px; line-height: 1.6; text-align: center; }
       .roms {
-        color: #9aa0a6;
+        color: var(--muted);
         font-size: 0.78rem;
         margin-top: 10px;
         line-height: 1.55;
         text-align: center;
         max-width: 36rem;
       }
-      .roms strong { color: #c8ccd0; font-weight: 600; }
+      .roms strong { color: var(--text); font-weight: 600; }
       kbd {
         display: inline-block;
         padding: 2px 6px;
-        border: 1px solid #444;
+        border: 1px solid var(--edge);
         border-radius: 4px;
-        background: #18181f;
+        background: var(--panel);
         font-family: monospace;
         font-size: 0.75rem;
       }
@@ -109,6 +147,32 @@
         min-height: 1em;
       }
     </style>
+    <script>
+      /* **サイトのテーマカラーを引き継ぐ。**
+         このデモは /projects/mini-nes/play/ に載るのでサイトと同一オリジン。
+         HueSelect が localStorage['book-hue'] に入れた値をそのまま読める。
+
+         **無ければ 280（サイトの既定）に落とす。** mini-nes 単体の dev サーバでも壊れない。
+         既定は上の :root の --book-hue: 280 なので、**読めなかったら何も立てない**が正しい。
+
+         **getItem は未設定のとき null を返す。** Number(null) は 0 で、有限だし 0〜360 にも
+         入るので、素で門に掛けると赤が立つ——初回の来訪者が全員それになる。空文字も
+         Number('') が 0 で同じ。元のエミュレータ側で 1 度これを掘ったので、
+         こちらは最初から文字列で空でないときだけ数に直す形にする。
+
+         描画より先に立てないと、一瞬だけ既定色のボタンが出る。 */
+      try {
+        var raw = localStorage.getItem('book-hue');
+        if (typeof raw === 'string' && raw !== '') {
+          var h = Number.parseInt(raw, 10);
+          if (Number.isFinite(h) && h >= 0 && h <= 360) {
+            document.documentElement.style.setProperty('--book-hue', String(h));
+          }
+        }
+      } catch (e) {
+        /* プライベートウィンドウなどで localStorage が触れない。既定のままで良い */
+      }
+    </script>
     <script>
       (function () {
         try {
