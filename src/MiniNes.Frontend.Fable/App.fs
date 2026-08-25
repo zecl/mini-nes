@@ -115,15 +115,37 @@ let private bytesToBase64 (bytes: byte[]) : string =
 let private base64ToBytes (b64: string) : byte[] =
     emitJsExpr b64 "Uint8Array.from(atob($0), c => c.charCodeAt(0))"
 
-// ★`e` と `ex.Message` は MiniNes コア（SaveState.fs）が作る字で、日本語のまま出る。
-//   ここでは包む側だけを訳している。**別 ROM のセーブを読ませたときなど、
-//   英語版でも理由の部分は日本語で出る。** コアの API 面を触る話なので分けてある。
+/// SaveError を表示言語の字にする。
+/// ワイルドカードを書かないこと。ケースを足してここを直し忘れると FS0025 で止まる
+/// （TreatWarningsAsErrors なのでエラー）。
+let private saveErrorText (e: SaveError) : string =
+    match e with
+    | RomNotLoaded -> L.pick "ROM がロードされていません（Cart が無い）" "No ROM is loaded (no Cart)"
+    | PpuNotInitialized -> L.pick "PPU が初期化されていません" "The PPU is not initialized"
+    | RomMismatch ->
+        L.pick
+            "セーブの ROM が現在ロード中の ROM と一致しません（別 ROM のセーブは適用できません）"
+            "The save's ROM does not match the currently loaded ROM (a save from another ROM cannot be applied)"
+    | FormatVersionMismatch(actual, expected) ->
+        L.pick
+            (sprintf "セーブフォーマット版が不一致: %d（期待 %d）" actual expected)
+            (sprintf "Save format version mismatch: %d (expected %d)" actual expected)
+    | UnsupportedMapperKind kind ->
+        L.pick (sprintf "未対応の Mapper Kind: %d" kind) (sprintf "Unsupported mapper kind: %d" kind)
+    | DeserializeFailed reason ->
+        L.pick
+            (sprintf "セーブデータのデシリアライズに失敗: %s" reason)
+            (sprintf "Failed to deserialize the save data: %s" reason)
+
+// ex.Message はブラウザ（localStorage / atob）が出す字なので訳せない。
 let private saveState () : unit =
     match machine with
     | None -> status (L.pick "セーブ失敗: ROM がありません" "Save failed: no ROM loaded")
     | Some m ->
         match SaveState.toDto m with
-        | Error e -> status (L.pick (sprintf "セーブ失敗: %s" e) (sprintf "Save failed: %s" e))
+        | Error e ->
+            let t = saveErrorText e
+            status (L.pick (sprintf "セーブ失敗: %s" t) (sprintf "Save failed: %s" t))
         | Ok dto ->
             try
                 let dto' = { dto with RomName = currentRomName }
@@ -142,10 +164,14 @@ let private loadState () : unit =
         | b64 ->
             try
                 match SaveState.deserialize (base64ToBytes b64) with
-                | Error e -> status (L.pick (sprintf "ロード失敗: %s" e) (sprintf "Load failed: %s" e))
+                | Error e ->
+                    let t = saveErrorText e
+                    status (L.pick (sprintf "ロード失敗: %s" t) (sprintf "Load failed: %s" t))
                 | Ok dto ->
                     match SaveState.applyDto m dto with
-                    | Error e -> status (L.pick (sprintf "ロード失敗: %s" e) (sprintf "Load failed: %s" e))
+                    | Error e ->
+                        let t = saveErrorText e
+                        status (L.pick (sprintf "ロード失敗: %s" t) (sprintf "Load failed: %s" t))
                     | Ok m' ->
                         machine <- Some m'
 

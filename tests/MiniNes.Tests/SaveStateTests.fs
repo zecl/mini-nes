@@ -24,13 +24,13 @@ let ``toDto→applyDto で CPU PC と RAM が往復する`` () =
     let m0 = loadRom rom |> fun m -> runFrames m 5
 
     match SaveState.toDto m0 with
-    | Error e -> failwith e
+    | Error e -> failwith (string e)
     | Ok dto ->
         // 別インスタンスに load してから apply（ROM 紐づけの正規経路）
         let fresh = loadRom rom
 
         match SaveState.applyDto fresh dto with
-        | Error e -> failwith e
+        | Error e -> failwith (string e)
         | Ok m1 ->
             m1.Cpu.PC |> should equal m0.Cpu.PC
             m1.Cpu.A |> should equal m0.Cpu.A
@@ -42,12 +42,12 @@ let ``serialize→deserialize ラウンドトリップ`` () =
     let m0 = loadRom rom |> fun m -> runFrames m 3
 
     match SaveState.toDto m0 with
-    | Error e -> failwith e
+    | Error e -> failwith (string e)
     | Ok dto ->
         let bytes = SaveState.serialize dto
 
         match SaveState.deserialize bytes with
-        | Error e -> failwith e
+        | Error e -> failwith (string e)
         | Ok dto' ->
             dto'.FormatVersion |> should equal FormatVersion
             dto'.RomHash |> should equal dto.RomHash
@@ -55,7 +55,7 @@ let ``serialize→deserialize ラウンドトリップ`` () =
             dto'.Ram |> should equal dto.Ram
 
             match SaveState.applyDto (loadRom rom) dto' with
-            | Error e -> failwith e
+            | Error e -> failwith (string e)
             | Ok m1 -> m1.Cpu.PC |> should equal m0.Cpu.PC
 
 [<Fact>]
@@ -65,14 +65,14 @@ let ``FormatVersion 不一致は Error で現状を壊さない`` () =
     let pcBefore = m.Cpu.PC
 
     match SaveState.toDto m with
-    | Error e -> failwith e
+    | Error e -> failwith (string e)
     | Ok dto ->
         let bad = { dto with FormatVersion = 999 }
 
         match SaveState.applyDto m bad with
         | Ok _ -> failwith "版不一致なのに Ok になった"
-        | Error msg ->
-            msg.Contains "版" |> should equal true
+        | Error e ->
+            e |> should equal (FormatVersionMismatch(999, FormatVersion))
             m.Cpu.PC |> should equal pcBefore
 
 [<Fact>]
@@ -81,7 +81,7 @@ let ``別 ROM のセーブは RomHash で Error`` () =
     let mHello = loadRom hello |> fun m -> runFrames m 2
 
     match SaveState.toDto mHello with
-    | Error e -> failwith e
+    | Error e -> failwith (string e)
     | Ok dto ->
         // nestest があれば別 ROM として使う。無ければ hello を少し改変した偽カートで代用しない
         // （parse が落ちる）—— nestest を優先。
@@ -93,14 +93,14 @@ let ``別 ROM のセーブは RomHash で Error`` () =
 
             match SaveState.applyDto mOther dto with
             | Ok _ -> failwith "別 ROM なのに Ok"
-            | Error msg -> msg.Contains "ROM" |> should equal true
+            | Error e -> e |> should equal RomMismatch
         else
             // nestest が無い環境ではハッシュ改ざんで代用
             let bad = { dto with RomHash = "deadbeef" }
 
             match SaveState.applyDto mHello bad with
             | Ok _ -> failwith "ハッシュ改ざんで Ok"
-            | Error msg -> msg.Contains "ROM" |> should equal true
+            | Error e -> e |> should equal RomMismatch
 
 [<Fact>]
 let ``slotFileName は ROM 名とスロット番号を含む`` () =
@@ -113,10 +113,10 @@ let ``ロード後もさらにフレームを進められる（決定論の緩�
     let m0 = loadRom rom |> fun m -> runFrames m 4
 
     match SaveState.toDto m0 with
-    | Error e -> failwith e
+    | Error e -> failwith (string e)
     | Ok dto ->
         match SaveState.applyDto (loadRom rom) dto with
-        | Error e -> failwith e
+        | Error e -> failwith (string e)
         | Ok m1 ->
             let m2 = runFrames m1 2
             // 止まらず FrameCount が進むこと

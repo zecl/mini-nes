@@ -79,19 +79,19 @@ module SaveState =
             { Kind = KindUxrom
               UxromPrgBank = s.PrgBank }
 
-    let private mapperFromDto (d: MapperDto) : Result<MapperState, string> =
+    let private mapperFromDto (d: MapperDto) : Result<MapperState, SaveError> =
         match d.Kind with
         | k when k = KindNrom -> Ok Nrom
         | k when k = KindUxrom -> Ok(Uxrom { PrgBank = d.UxromPrgBank })
-        | k -> Error(sprintf "未対応の Mapper Kind: %d" k)
+        | k -> Error(UnsupportedMapperKind k)
 
     // ===== toDto / applyDto（純粋・両対応） =====
 
     /// machine の動的状態を DTO へ（FrameBuffer・PCM 除外）。
-    let toDto (machine: Machine) : Result<SaveState, string> =
+    let toDto (machine: Machine) : Result<SaveState, SaveError> =
         match machine.Bus.Cart, machine.Bus.Ppu with
-        | None, _ -> Error "ROM がロードされていません（Cart が無い）"
-        | _, None -> Error "PPU が初期化されていません"
+        | None, _ -> Error RomNotLoaded
+        | _, None -> Error PpuNotInitialized
         | Some cart, Some ppu ->
             let apu = machine.Bus.Apu
 
@@ -137,16 +137,16 @@ module SaveState =
 
     /// DTO を「正しい ROM を load 済み」の machine へ上書き注入する。
     /// 失敗時は現状の machine を壊さない（呼び出し側が旧値を保持）。
-    let applyDto (machine: Machine) (s: SaveState) : Result<Machine, string> =
+    let applyDto (machine: Machine) (s: SaveState) : Result<Machine, SaveError> =
         if s.FormatVersion <> FormatVersion then
-            Error(sprintf "セーブフォーマット版が不一致: %d（期待 %d）" s.FormatVersion FormatVersion)
+            Error(FormatVersionMismatch(s.FormatVersion, FormatVersion))
         else
             match machine.Bus.Cart, machine.Bus.Ppu with
-            | None, _ -> Error "ROM がロードされていません（Cart が無い）"
-            | _, None -> Error "PPU が初期化されていません"
+            | None, _ -> Error RomNotLoaded
+            | _, None -> Error PpuNotInitialized
             | Some cart, Some ppu ->
                 if romHash cart <> s.RomHash then
-                    Error "セーブの ROM が現在ロード中の ROM と一致しません（別 ROM のセーブは適用できません）"
+                    Error RomMismatch
                 else
                     match mapperFromDto s.Mapper with
                     | Error e -> Error e
@@ -215,13 +215,13 @@ module SaveState =
     let serialize (s: SaveState) : byte[] =
         JsonSerializer.SerializeToUtf8Bytes(s, jsonOptions)
 
-    let deserialize (bytes: byte[]) : Result<SaveState, string> =
+    let deserialize (bytes: byte[]) : Result<SaveState, SaveError> =
         try
             match JsonSerializer.Deserialize<SaveState>(bytes, jsonOptions) with
-            | null -> Error "セーブデータのデシリアライズに失敗しました（null）"
+            | null -> Error(DeserializeFailed "null")
             | s -> Ok s
         with ex ->
-            Error(sprintf "セーブデータのデシリアライズに失敗: %s" ex.Message)
+            Error(DeserializeFailed ex.Message)
 
     /// スロットのファイル名（葉）。root dir は Frontend が決める。
     let slotFileName (romName: string) (slot: int) : string =
@@ -235,11 +235,11 @@ module SaveState =
     let serialize (s: SaveState) : byte[] =
         Encode.Auto.toString (s, extra = extra) |> System.Text.Encoding.UTF8.GetBytes
 
-    let deserialize (bytes: byte[]) : Result<SaveState, string> =
+    let deserialize (bytes: byte[]) : Result<SaveState, SaveError> =
         let json = System.Text.Encoding.UTF8.GetString bytes
 
         match Decode.Auto.fromString<SaveState> (json, extra = extra) with
         | Ok s when s.FormatVersion = FormatVersion -> Ok s
-        | Ok s -> Error(sprintf "セーブフォーマット版が不一致: %d（期待 %d）" s.FormatVersion FormatVersion)
-        | Error e -> Error(sprintf "セーブデータの読み込みに失敗: %s" e)
+        | Ok s -> Error(FormatVersionMismatch(s.FormatVersion, FormatVersion))
+        | Error e -> Error(DeserializeFailed e)
 #endif
