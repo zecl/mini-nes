@@ -170,12 +170,26 @@ if (jpLits.length < 1) {
   rc = 1;
 }
 
+// 日本語リテラルの **直前** が L.pick の第 1 引数の位置か。
+//
+// ★「同じ段落のどこかに L.pick があるか」では通らない。
+//   2026-08-25 に、この検査を書いた本人が壊し検査で踏んだ:
+//
+//     | None -> status (L.pick "ロード失敗: ROM がありません" "Load failed: ...")
+//     | Some m ->
+//         ...
+//         | null -> status "セーブデータがありません"        ← 通し忘れ
+//
+//   同じ関数の中に別の L.pick があるので、段落で見ると **緑になる。**
+//   関数が長いほど当たらなくなる。位置で見ること。
+const PICKED = /L\.pick\s*(\(\s*sprintf\s+)?$/;
+
 for (const m of jpLits) {
-  const paraStart = Math.max(0, appMasked.lastIndexOf('\n\n', m.index));
-  if (!appMasked.slice(paraStart, m.index).includes('L.pick')) {
+  if (!PICKED.test(appMasked.slice(0, m.index))) {
     const line = appMasked.slice(0, m.index).split('\n').length;
-    console.error(`App.fs:${line} の ${m[0].slice(0, 40)} が L.pick を通っていません。`);
+    console.error(`App.fs:${line} の ${m[0].slice(0, 40)} が L.pick の ja 側に居ません。`);
     console.error('  **英語版でも、この日本語がそのまま画面に出ます。**');
+    console.error('  形は `L.pick "ja" "en"` か `L.pick (sprintf "ja" x) (sprintf "en" x)`。');
     rc = 1;
   }
 }
