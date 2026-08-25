@@ -33,6 +33,27 @@ open System.Collections.Generic
 
 module NesAudio = MiniNes.Frontend.Fable.Audio
 
+// 画面に出る字。**`<html lang>` を見て選ぶ。**
+//
+// ★body.md（静的な字）を英語にしても、ここを通っていない文字列は
+//   **押した瞬間に日本語で出る。** body.md を数える検査は緑のままなので、
+//   焼いて押すまで気づけない。2026-08-25 まで実際にその状態だった。
+//
+// ★ビルドは 1 本のまま。`--define` で 2 回焼くと Fable が 2 回走って束も 2 つになる。
+//   `vite.config.js` の contentPlugin が `--mode en` のときに lang を en へ書き換えるので、
+//   **同じ JS が dist と dist-en の両方で正しい言語を出す。**
+//
+// ★`sprintf` の書式は literal でないと型が付かないので、**両方を組み立ててから選ぶ**。
+//   `L.pick (sprintf "セーブしました（%s）" n) (sprintf "Saved (%s)" n)` の形。
+//   どちらも組み立てるが、押したときにしか通らない経路なので測るまでもない。
+//
+// ★ja の字は本が逐語で引いている。
+//   「セーブしました」「セーブデータがありません」は本文と図に出ているので、
+//   **ja 側は書き換えないこと。** 英語を足すだけ。
+module private L =
+    let private isEn = document.documentElement.lang.StartsWith "en"
+    let pick (ja: string) (en: string) : string = if isEn then en else ja
+
 let private canvas = document.getElementById "screen" :?> HTMLCanvasElement
 let private ctx = canvas.getContext_2d ()
 // ImageData と uint32 ビューは起動時に 1 回だけ（毎フレ new しない）
@@ -94,54 +115,68 @@ let private bytesToBase64 (bytes: byte[]) : string =
 let private base64ToBytes (b64: string) : byte[] =
     emitJsExpr b64 "Uint8Array.from(atob($0), c => c.charCodeAt(0))"
 
+// ★`e` と `ex.Message` は MiniNes コア（SaveState.fs）が作る字で、日本語のまま出る。
+//   ここでは包む側だけを訳している。**別 ROM のセーブを読ませたときなど、
+//   英語版でも理由の部分は日本語で出る。** コアの API 面を触る話なので分けてある。
 let private saveState () : unit =
     match machine with
-    | None -> status "セーブ失敗: ROM がありません"
+    | None -> status (L.pick "セーブ失敗: ROM がありません" "Save failed: no ROM loaded")
     | Some m ->
         match SaveState.toDto m with
-        | Error e -> status (sprintf "セーブ失敗: %s" e)
+        | Error e -> status (L.pick (sprintf "セーブ失敗: %s" e) (sprintf "Save failed: %s" e))
         | Ok dto ->
             try
                 let dto' = { dto with RomName = currentRomName }
                 let b64 = bytesToBase64 (SaveState.serialize dto')
                 (emitJsExpr (storageKey (), b64) "localStorage.setItem($0, $1)": unit)
-                status (sprintf "セーブしました（%s）" currentRomName)
+                status (L.pick (sprintf "セーブしました（%s）" currentRomName) (sprintf "Saved (%s)" currentRomName))
             with ex ->
-                status (sprintf "セーブ失敗: %s" ex.Message)
+                status (L.pick (sprintf "セーブ失敗: %s" ex.Message) (sprintf "Save failed: %s" ex.Message))
 
 let private loadState () : unit =
     match machine with
-    | None -> status "ロード失敗: ROM がありません"
+    | None -> status (L.pick "ロード失敗: ROM がありません" "Load failed: no ROM loaded")
     | Some m ->
         match (emitJsExpr (storageKey ()) "localStorage.getItem($0)": string) with
-        | null -> status "セーブデータがありません"
+        | null -> status (L.pick "セーブデータがありません" "No save data")
         | b64 ->
             try
                 match SaveState.deserialize (base64ToBytes b64) with
-                | Error e -> status (sprintf "ロード失敗: %s" e)
+                | Error e -> status (L.pick (sprintf "ロード失敗: %s" e) (sprintf "Load failed: %s" e))
                 | Ok dto ->
                     match SaveState.applyDto m dto with
-                    | Error e -> status (sprintf "ロード失敗: %s" e)
+                    | Error e -> status (L.pick (sprintf "ロード失敗: %s" e) (sprintf "Load failed: %s" e))
                     | Ok m' ->
                         machine <- Some m'
-                        status (sprintf "ロードしました（%s）" currentRomName)
-            with ex ->
-                status (sprintf "ロード失敗: %s" ex.Message)
 
+                        status (
+                            L.pick (sprintf "ロードしました（%s）" currentRomName) (sprintf "Loaded (%s)" currentRomName)
+                        )
+            with ex ->
+                status (L.pick (sprintf "ロード失敗: %s" ex.Message) (sprintf "Load failed: %s" ex.Message))
+
+// ★ここの 2 つは **ja 版でも英語が出ていた**（"ROM loaded: hello.nes"）。
+//   L.pick を通すついでに日本語を足してある。本はこの字を引いていない。
 let private loadRomBytes (bytes: byte[]) (label: string) : unit =
     try
         machine <- Some(loadRom bytes)
         currentRomName <- stripExt label
-        status (sprintf "ROM loaded: %s" label)
+        status (L.pick (sprintf "ROM を読み込みました: %s" label) (sprintf "ROM loaded: %s" label))
         NesAudio.resume ()
     with ex ->
         machine <- None
-        status (sprintf "ROM load failed: %s" ex.Message)
+
+        status (
+            L.pick (sprintf "ROM の読み込みに失敗: %s" ex.Message) (sprintf "ROM load failed: %s" ex.Message)
+        )
 
 /// 同梱 hello.nes（あれば）を自動ロード
+//
+// ★字は F# 側で選んで `$0` で渡す。JS テンプレートの中に直に書くと L.pick を通せない。
+//   **ここだけリテラルが JS 文字列の中に入るので、ソースを見る検査からも隠れる。**
 let private tryLoadBundled () : unit =
     emitJsStatement
-        ()
+        (L.pick "ROM を開いてください（hello.nes 自動ロードなし）" "Open a ROM (hello.nes was not auto-loaded)")
         """
       const url = (import.meta.env.BASE_URL || './') + 'assets/hello.nes';
       fetch(url).then(r => {
@@ -152,7 +187,7 @@ let private tryLoadBundled () : unit =
         window.dispatchEvent(new CustomEvent('minines-rom', { detail: { bytes: u8, name: 'hello.nes' } }));
       }).catch(() => {
         const s = document.getElementById('status');
-        if (s) s.textContent = 'ROM を開いてください（hello.nes 自動ロードなし）';
+        if (s) s.textContent = $0;
       });
     """
 
