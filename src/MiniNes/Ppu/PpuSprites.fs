@@ -88,8 +88,9 @@ module PpuSprites =
                             let bgOpaque = state.BgLine.[px] <> 0uy
                             if slot.OamIdx = 0 && bgOpaque && px <> 255 then
                                 // 左端 8px は左端クリップ（$2001 の BG bit1 または スプライト bit2 が
-                                // 無効）なら sprite 0 hit しない（nesdev 仕様。Core はこの抑止を
-                                // 実装しておらず blargg 05.left_clip を通す＝MiniNes は Core 超えで正す）。
+                                // 無効）なら sprite 0 hit しない（nesdev 仕様・blargg 05.left_clip）。
+                                // お手本 Core は当時この抑止を持たず 05.left_clip を通していた。
+                                // Core 側にも 2026-07-10 に同じ抑止が入っている（27b8dbfd）。
                                 let leftClipActive =
                                     px < 8
                                     && (state.Mask &&& PpuState.MaskBgLeftClip = 0uy
