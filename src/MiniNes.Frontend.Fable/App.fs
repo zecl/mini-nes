@@ -83,7 +83,7 @@ let private keyMap: (string * NesButton) list =
 let private readButtons () : byte =
     InputMapper.readPolled keyMap (fun code -> down.Contains code)
 
-/// FrameBuffer(ARGB) → canvas（32bit blit・お手本 Interop.blitFrame と同型）
+/// FrameBuffer(ARGB) → canvas（32bit blit・お手本 Interop.blitFrame の初期版と同じ形）
 let private blitMachine (m: Machine) : unit =
     let fb = frameBuffer m
 
