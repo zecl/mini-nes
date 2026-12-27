@@ -88,7 +88,7 @@ npm run dev                          # http://localhost:5173/
 dotnet test
 ```
 
-Third-party test ROMs (nestest, blargg) are not included. **Without them, the tests that need them are skipped silently**, so green does not mean everything was checked. [`roms/README.md`](roms/README.md) (Japanese) shows how to get them. CI fetches them every time.
+Third-party test ROMs (nestest, blargg) are not included. **Without them, the tests that need them show as passed without running**, so green does not mean everything was checked. [`roms/README.md`](roms/README.md) (Japanese) shows how to get them. CI fetches them every time.
 
 ## What it supports
 
