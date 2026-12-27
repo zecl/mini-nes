@@ -2,9 +2,9 @@
 
 [English](README.md)
 
-F# で書いた、小さな NES（ファミコン）エミュレータです。ハンズオンシリーズ **[F# で作る NES エミュレータ](https://zecl.dev/projects/mini-nes/)** の完成コード置き場でもあります。
+F# で書いた、小さな NES（ファミコン）エミュレータです。ハンズオンシリーズ **[F# で作る NES エミュレータ](https://zecl.dev/projects/mini-nes/)** の完成コードも、このリポジトリにあります。
 
-空のプロジェクトから写経して積み上げ、最終的に、画面が出て、遊べて、音が鳴るところまで到達します。デスクトップでもブラウザでも動きます。
+空のプロジェクトから写経しながら作っていき、最後には、画面が出て、遊べて、音も鳴るようになります。デスクトップでもブラウザでも動きます。
 
 - **記事を読む**: [日本語](https://zecl.dev/projects/mini-nes/) / [English](https://zecl.dev/en/projects/mini-nes/)
 - **ブラウザで試す**: [デモ](https://zecl.dev/projects/mini-nes/play/)
@@ -22,13 +22,13 @@ git clone https://github.com/zecl/mini-nes.git
 cd mini-nes
 ```
 
-## 記事タグで答え合わせする
+## 記事ごとのタグで答え合わせする
 
-コードを書く記事ごとに、`ch1-1` から `ch8-2` までのタグが打ってあります。詰まったら、その記事の完成状態へ飛べます。
+コードを書く記事ごとに、`ch1-1` から `ch8-2` までのタグを付けてあります。詰まったら、その記事を書き終えた時点のコードを確認できます。
 
 ```bash
 git checkout ch6-3    # 6-3「DMC と本物の採点」を書き終えた時点
-git checkout main     # 最新へ戻る
+git checkout main     # 最新に戻す
 ```
 
 | 章 | タグ | 記事 |
@@ -44,7 +44,7 @@ git checkout main     # 最新へ戻る
 
 ## Hello, World! を PNG に出す
 
-MiniNes の本体は entry point を持たないライブラリなので、小さなスクリプトから動かします。
+MiniNes の本体はライブラリで、単体では起動できないので、小さなスクリプトから動かします。
 
 ```bash
 dotnet build src/MiniNes
@@ -74,26 +74,26 @@ dotnet run -c Release --project src/MiniNes.Frontend -- <ROMファイル.nes>
 ## ブラウザで遊ぶ
 
 ```bash
-dotnet tool restore                  # リポジトリのルートで一度だけ（Fable が入る）
+dotnet tool restore                  # リポジトリのルートで一度だけ（Fable がインストールされる）
 cd src/MiniNes.Frontend.Fable
 npm install
 npm run dev                          # http://localhost:5173/
 ```
 
-**Shift+S** でセーブ、**Shift+L** でロードです（localStorage・ROM 名ごと 1 枠）。`npm run build` で、公開用のファイルが `dist/`（日本語）と `dist-en/`（英語）に出ます。
+**Shift+S** でセーブ、**Shift+L** でロードです（保存先は localStorage で、ROM 名ごとに 1 つ）。`npm run build` で、公開用のファイルが `dist/`（日本語）と `dist-en/`（英語）に出力されます。
 
-## テストを走らせる
+## テストを実行する
 
 ```bash
 dotnet test
 ```
 
-第三者のテスト ROM（nestest・blargg）は同梱していません。**入れていない場合、それを使うテストは黙ってスキップします。** 緑になっても、全部を確かめたとは限りません。入れ方は [`roms/README.md`](roms/README.md) に書いてあります。CI では毎回取ってきています。
+第三者のテスト ROM（nestest・blargg）は同梱していません。**入れていない場合、それを使うテストは中身を実行しないまま「合格」と表示されます。** 結果が緑でも、全部のテストを実行したとは限りません。用意する方法は [`roms/README.md`](roms/README.md) に書いてあります。CI では毎回ダウンロードしています。
 
 ## 対応しているもの
 
-- マッパー: **NROM(0) と UxROM(2) のみ**。ROM を開く前に、iNES ヘッダのマッパー番号を確かめてください。
-- PPU: blargg のテストから選んだものに合格するところまで。範囲外にしたものと理由は、記事に書いてあります。
+- マッパー: **NROM(0) と UxROM(2) のみ**。ROM を開く前に、iNES ヘッダのマッパー番号を確認してください。
+- PPU: blargg のテストから選んだものに合格しています。対象外にしたものとその理由は、記事に書いてあります。
 - 市販ゲームの ROM は同梱していません。`roms/` にあるのは自作の ROM だけです。
 
 速くて正確な、実用のコアを探しているなら [FsNes.Core](https://github.com/zecl/FsNes.Core) をどうぞ。この教材の出発点になったコアです。
@@ -115,10 +115,10 @@ src/MiniNes.Frontend.Fable/   ブラウザ版（Fable・canvas・Web Audio）
 tests/MiniNes.Tests/          xUnit + FsUnit
 roms/                         自作 ROM とそのソース
 run-minines.fsx               Hello, World! を PNG に出す
-run-input-demo.fsx            入力デモ ROM を画面なしで確かめる
-run-uxrom-demo.fsx            UxROM のデモを画面なしで確かめる
+run-input-demo.fsx            入力デモ ROM を画面なしで確認する
+run-uxrom-demo.fsx            UxROM のデモを画面なしで確認する
 render-wav.fsx                APU の出力を WAV に書き出す
-check-openal.fsx              OpenAL が使えるか確かめる
+check-openal.fsx              OpenAL が使えるか確認する
 ```
 
 ## ライセンス
