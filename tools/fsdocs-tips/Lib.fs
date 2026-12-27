@@ -366,12 +366,12 @@ let measureFence (prelude: string list) (options: string) (fence: Fence) =
 // ---------------------------------------------------------------------------
 
 let repoRoot () =
-    // bin/Debug/net10.0 から 4 つ上が tools/fsformatting-probe、さらに 2 つ上がリポジトリ根
+    // bin/Debug/net10.0 から 4 つ上が tools/fsdocs-tips、さらに 2 つ上がリポジトリ根
     let asmDir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location)
     Path.GetFullPath(Path.Combine(asmDir, "..", "..", "..", "..", ".."))
 
 /// c（FsUnit / Xunit）の測定に使う DLL をテストのビルド出力から拾う。
-/// このプロジェクトで PackageReference しない理由は Probe.fsproj の末尾に書いてある。
+/// このプロジェクトで PackageReference しない理由は Tips.fsproj の末尾に書いてある。
 /// 見つからなければ空を返す。呼び出し側は「測れなかった」と正直に出すこと。
 /// `extra` は参照の連鎖を 1 段深くするためのもの。
 let findTestRefsWith (root: string) (extra: string list) =

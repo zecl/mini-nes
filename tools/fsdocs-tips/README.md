@@ -2,8 +2,6 @@
 
 教材の `fsharp` フェンスを FSharp.Formatting で焼いて JSON に出す。サイト側（remark）は差し込むだけ。
 
-`tools/fsformatting-probe` は測るためのツールで、こちらはサイトに入るものを作る。
-
 ## 使い方
 
 原稿は mini-nes の中に無い。呼ぶ側が `--book` と `--out` を渡す。
@@ -50,5 +48,5 @@ FSharp.Formatting の版 / 前置き / 参照 DLL 名 / MiniNes.dll の中身の
 
 ## 踏んだ境界
 
-`FsUnit` / `xunit` を PackageReference しない理由は `tools/fsformatting-probe/README.md`。
+`FsUnit` / `xunit` を PackageReference しない理由は `Tips.fsproj` の末尾に書いてある。
 テスト参照のフェンスは型が付かないまま出る。

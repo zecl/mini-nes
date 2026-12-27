@@ -6,5 +6,4 @@
   <Project Path="tests/MiniNes.Tests/MiniNes.Tests.fsproj" />
   <Project Path="tests/FsdocsTips.Tests/FsdocsTips.Tests.fsproj" />
   <Project Path="tools/fsdocs-tips/Tips.fsproj" />
-  <Project Path="tools/fsformatting-probe/Probe.fsproj" />
 </Solution>
