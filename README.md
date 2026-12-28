@@ -124,3 +124,5 @@ check-openal.fsx              check that OpenAL works
 ## License
 
 [MIT](LICENSE)
+
+MiniNes is an unofficial personal project and is not affiliated with Nintendo or any game rights holders. No commercial game ROMs are distributed.
