@@ -1,5 +1,5 @@
 <h1>MiniNes</h1>
-<div class="tag">F# → JS (Fable) · Part 8 Browser Output</div>
+<div class="tag">F# → JS (Fable) · Chapter 8 Browser Output</div>
 <canvas id="screen" width="256" height="240"></canvas>
 <div class="actions">
 <input type="file" id="rom" accept=".nes" />
