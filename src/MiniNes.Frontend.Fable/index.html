@@ -92,6 +92,14 @@
         max-width: 36rem;
       }
       .roms strong { color: var(--text); font-weight: 600; }
+      .notice {
+        color: var(--muted);
+        font-size: 0.78rem;
+        margin-top: 14px;
+        line-height: 1.55;
+        text-align: center;
+        max-width: 36rem;
+      }
       kbd {
         display: inline-block;
         padding: 2px 6px;
@@ -142,6 +150,8 @@
         line-height: 1.4;
         max-width: 34rem;
       }
+      /* 同じ注意書きが、枠を置く本のページにある */
+      html.embed .notice { display: none; }
       html.embed #status {
         font-size: 0.75rem;
         min-height: 1em;

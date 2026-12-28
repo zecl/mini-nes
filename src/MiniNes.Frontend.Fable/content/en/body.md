@@ -20,3 +20,7 @@ Example: Mapper&nbsp;0 — Super Mario Bros. / Donkey Kong<br />
 Example: Mapper&nbsp;2 — Mega Man / Castlevania / Contra<br />
 (Check whether the mapper number in the iNES header is 0 or 2. Commercial ROMs are not included)
 </div>
+<div class="notice">
+This is teaching code, so it favors readability over speed. Every game runs, but only just.<br />
+MiniNes is an unofficial personal project and is not affiliated with Nintendo or any game rights holders. No commercial game ROMs are distributed.
+</div>
